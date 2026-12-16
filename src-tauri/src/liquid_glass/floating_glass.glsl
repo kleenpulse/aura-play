@@ -871,11 +871,14 @@ vec3 mzg_sample_glass(
     // Балансировка яркости: сдерживание пересветов на светлых сценах и деликатный подъём глубоких теней (без белёсой дымки)
     float under = dot(blur_g, luma);
     float bright_norm = smoothstep(0.34, 0.96, under);
-    float bright_damp = mzg_tone * mix(0.22, 0.30, frost_blend) * bright_norm;
-    float dark_boost = mzg_tone * (1.0 - smoothstep(0.04, 0.45, under)) * mix(0.045, 0.02, tint_a) * mix(1.0, 0.65, is_nested);
+    // Aura: clear glass (no tint) skips this damp, the shadow lift and the
+    // nested step; it gets one flat black layer below instead.
+    float clear_glass = 1.0 - step(0.005, tint_a);
+    float bright_damp = mzg_tone * mix(0.22, 0.30, frost_blend) * (1.0 - clear_glass) * bright_norm;
+    float dark_boost = mzg_tone * (1.0 - smoothstep(0.04, 0.45, under)) * mix(0.045, 0.02, tint_a) * mix(1.0, 0.65, is_nested) * (1.0 - clear_glass);
     g = g * (1.0 - bright_damp);
     g = mix(g, max(g * 1.6, vec3(0.10, 0.12, 0.15)), dark_boost);
-    if (is_nested > 0.5) {
+    if (is_nested > 0.5 && clear_glass < 0.5) {
         g *= mix(0.96, 0.87, bright_norm);
     }
 
@@ -893,12 +896,9 @@ vec3 mzg_sample_glass(
         float crystal_scatter = tint_a * pigment_base * bevel_protect;
         g = mix(g, tint_rgb, crystal_scatter);
     } else {
-        // Для бесцветного режима (transparent): невесомая дымка (<= 16%) только при высокой яркости фона
-        float neutral_smoke = (
-            0.10 * bright_norm * (0.40 + 0.60 * frost_blend) +
-            0.06 * is_nested * mix(0.25, 1.0, bright_norm)
-        ) * (1.0 - 0.50 * bevel_smooth);
-        g = mix(g, vec3(0.12, 0.14, 0.17), clamp(neutral_smoke, 0.0, 0.16));
+        // Aura: clear glass is the scene under a flat black layer at 50%,
+        // like rgba(0, 0, 0, 0.5), with no gray or blue cast.
+        g *= 0.50;
     }
 
     // Двунаправленный спекулярный блик (верх-лево + отражённое эхо низ-право) и приглушённое свечение фаски,

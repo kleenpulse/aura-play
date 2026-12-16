@@ -175,7 +175,7 @@ function Glass.new(directory)
             and (disp_deg * 0.2)
             or (1.0 + (disp_deg - 5) * 0.24)
         local parts = {
-            string_format("lg_blur=%.2f", math_max(0, math_min(100, blur or 90)) / 100),
+            string_format("lg_blur=%.2f", math_max(0, math_min(100, blur or 40)) / 100),
             string_format("lg_disp=%.3f", disp_scale),
             string_format("lg_refraction=%.3f", ref_scale),
             "mzg_lens=1",
