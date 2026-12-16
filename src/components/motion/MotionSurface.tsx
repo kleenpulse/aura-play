@@ -2,7 +2,8 @@ import { forwardRef, useEffect, useRef, useSyncExternalStore } from "react";
 import { useAnimationControls, usePresence, usePresenceData, type HTMLMotionProps } from "motion/react";
 import * as m from "motion/react-m";
 import { type MotionSurfaceKind } from "./motionPresets";
-import { auraSurfacePose as surfacePose, auraSurfaceSeconds, auraSurfaceTransition } from "./auraSurfaceMotion";
+import { auraGrowPose, auraGrowTransition, auraMayGrow, auraSurfacePose as surfacePose, auraSurfaceSeconds, auraSurfaceTransition } from "./auraSurfaceMotion";
+import { useSurfaceGrow } from "./surfaceGrow";
 import { useMotionAllowed } from "./useMotionAllowed";
 import { notifyLiquidGlassAnimation, notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "../../theme/liquidGlass/preferences";
@@ -24,6 +25,7 @@ export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(func
   const removeRef = useRef(safeToRemove);
   const controls = useAnimationControls();
   const immediateExit = usePresenceData() === true;
+  const [surfaceRef, grow] = useSurfaceGrow(ref);
 
   useEffect(() => {
     removeRef.current = safeToRemove;
@@ -34,12 +36,20 @@ export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(func
     let cancelled = false;
     const phase = present ? "enter" : "exit";
     notifyLiquidGlassAnimation(Math.round((auraSurfaceSeconds(kind, phase, allowed, isGlassFadeOnly) + 0.08) * 1000));
+    // Aura: a popover grows out of the button that opened it, when there is one.
+    const morph = grow.take(auraMayGrow(kind, allowed && (present || !immediateExit), isGlassFadeOnly), present);
+    if (morph?.fresh) controls.set(auraGrowPose("initial", morph.grow));
+    if (morph) grow.begin(present);
     // Restart from the current visual value when interrupted, including policy changes.
-    const animation = controls.start({
+    const animation = controls.start(morph ? {
+      ...auraGrowPose(present ? "visible" : "exit", morph.grow),
+      transition: auraGrowTransition(phase, morph.grow),
+    } : {
       ...surfacePose(kind, present ? "visible" : "exit", allowed && !immediateExit, isGlassFadeOnly),
       transition: auraSurfaceTransition(kind, phase, allowed && ready && (present || !immediateExit), isGlassFadeOnly),
     });
     void animation.then(() => {
+      if (!cancelled && present) grow.settle();
       notifyLiquidGlassAnimation(48);
       if (!cancelled && !present) removeRef.current?.();
     });
@@ -47,12 +57,12 @@ export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(func
       cancelled = true;
       controls.stop();
     };
-  }, [allowed, controls, immediateExit, isGlassFadeOnly, kind, present, ready]);
+  }, [allowed, controls, grow, immediateExit, isGlassFadeOnly, kind, present, ready]);
 
   return (
     <m.div
       {...props}
-      ref={ref}
+      ref={surfaceRef}
       className={`motion-surface ${className ?? ""}`}
       data-motion-surface={kind}
       inert={!present || props.inert}

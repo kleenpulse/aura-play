@@ -14,7 +14,16 @@
 }
 
 /* Surfaces that Motion opens on a spring (auraSurfaceMotion.ts) grow through
-   CSS's own `scale`, so their anchoring transform is left alone. */
+   CSS's own `scale`, so their anchoring transform is left alone. A popover
+   growing out of its button (surfaceGrow.ts) also scales each axis apart. */
 .motion-surface:is([data-motion-surface="popover"], [data-motion-surface="panel"], [data-motion-surface="settingsDialog"]) {
-  scale: var(--surface-scale, 1);
+  scale: calc(var(--surface-scale, 1) * var(--surface-sx, 1)) calc(var(--surface-scale, 1) * var(--surface-sy, 1));
+}
+
+/* While it grows, its content keeps its size and place (scaled back, about the
+   surface's own origin) and clears from a slight blur. */
+.motion-surface[data-surface-grow] > * {
+  scale: calc(1 / var(--surface-sx, 1)) calc(1 / var(--surface-sy, 1));
+  opacity: var(--surface-content, 1);
+  filter: blur(calc((1 - var(--surface-content, 1)) * 5.5px));
 }

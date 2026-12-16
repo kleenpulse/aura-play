@@ -104,6 +104,10 @@ export const SPRINGS = {
   open: { omega: 22, zeta: 0.72 },
   /** A small surface popping in (selects, the mini card): a touch livelier. */
   pop: { omega: 24, zeta: 0.62 },
+  /** A menu growing out of its button, along the way it opens: quick, no bounce. */
+  morph: { omega: 30, zeta: 1 },
+  /** The same menu across that way: slower, overshooting about 4%, so it lands like a drop. */
+  morphCross: { omega: 16, zeta: 0.7 },
   /** A lens opening under a held pointer. */
   lens: { omega: 18, zeta: 0.55 },
   /** A lens closing. */

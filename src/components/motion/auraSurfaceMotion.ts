@@ -10,6 +10,7 @@
 import type { Transition } from "motion/react";
 import { motionPresets, surfacePose, surfaceTransition, type MotionSurfaceKind } from "./motionPresets";
 import { SPRINGS, springTime, type SpringParams } from "./springs";
+import type { SurfaceGrow } from "./surfaceGrow";
 
 type Sprung = { spring: SpringParams; from: number; exitTo: number };
 
@@ -43,6 +44,14 @@ export function auraSurfacePose(
   return kind === "dialog" ? { ...pose, scale } : { ...pose, "--surface-scale": scale };
 }
 
+const motionSpring = ({ omega, zeta }: SpringParams) => ({
+  type: "spring" as const,
+  stiffness: omega * omega,
+  damping: 2 * zeta * omega,
+  mass: 1,
+  restDelta: 0.0005,
+});
+
 /**
  * Opening runs on the spring; opacity and colour keep upstream's fade, so
  * nothing ever shows more than fully. Closing keeps upstream's quick ease-in.
@@ -56,16 +65,63 @@ export function auraSurfaceTransition(
   const fade = surfaceTransition(kind, phase, motionAllowed);
   const motion = sprung(kind, motionAllowed, fadeOnly);
   if (!motion || phase === "exit") return fade;
-  const { omega, zeta } = motion.spring;
   return {
-    type: "spring",
-    stiffness: omega * omega,
-    damping: 2 * zeta * omega,
-    mass: 1,
-    restDelta: 0.0005,
+    ...motionSpring(motion.spring),
     opacity: fade,
     backgroundColor: fade,
   };
+}
+
+/** Only popovers grow out of their button, and only where surfaces may move at all. */
+export function auraMayGrow(kind: MotionSurfaceKind, allowed: boolean, fadeOnly = false): boolean {
+  return kind === "popover" && sprung(kind, allowed, fadeOnly) !== undefined;
+}
+
+/**
+ * A popover growing out of its button (surfaceGrow.ts): it starts on the
+ * button's box and leaves back toward it. Scale runs per axis; the content's
+ * opacity and blur follow `--surface-content`.
+ */
+export function auraGrowPose(phase: "initial" | "visible" | "exit", grow: SurfaceGrow) {
+  const open = phase === "visible";
+  return {
+    opacity: open ? 1 : 0,
+    "--surface-y": "0px",
+    "--surface-scale": 1,
+    "--surface-sx": open ? 1 : grow.sx,
+    "--surface-sy": open ? 1 : grow.sy,
+    "--surface-content": open ? 1 : 0,
+  };
+}
+
+/** Closing a grown popover takes this long, in seconds. */
+const GROW_EXIT = 0.18;
+
+/** Opening: the way it opens on `morph`, across on `morphCross`. Closing: the same way back, quicker. */
+export function auraGrowTransition(phase: "enter" | "exit", grow: SurfaceGrow): Transition {
+  if (phase === "exit") {
+    const ease = [0.3, 0, 0.8, 0.15] as const;
+    return {
+      default: { type: "tween", duration: GROW_EXIT, ease },
+      opacity: { type: "tween", duration: motionPresets.popover.exit, ease },
+      "--surface-content": { type: "tween", duration: 0.08, ease },
+    };
+  }
+  const along = motionSpring(SPRINGS.morph);
+  const across = motionSpring(SPRINGS.morphCross);
+  const ease = [0.05, 0.7, 0.1, 1] as const;
+  return {
+    default: { type: "tween", duration: 0 },
+    "--surface-sx": grow.axis === "x" ? along : across,
+    "--surface-sy": grow.axis === "y" ? along : across,
+    opacity: { type: "tween", duration: 0.12, ease },
+    "--surface-content": { type: "tween", duration: 0.2, delay: 0.05, ease },
+  };
+}
+
+/** How long a grow takes, in seconds. */
+export function auraGrowSeconds(phase: "enter" | "exit"): number {
+  return phase === "enter" ? Math.max(springTime(SPRINGS.morph), springTime(SPRINGS.morphCross)) : GROW_EXIT;
 }
 
 /** How long the move takes, in seconds. */
