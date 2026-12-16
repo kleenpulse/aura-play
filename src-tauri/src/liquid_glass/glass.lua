@@ -19,9 +19,15 @@ local type = type
 ---@field f number|nil
 ---@field dockedBottom boolean|nil
 
+---@class GlassLight
+---@field x number pointer, in fractions of the viewport
+---@field y number
+---@field a number|nil how present the pointer is (0..1)
+---@field p number|nil how pressed it is (0..1)
+
 ---@class GlassMaterial
 ---@field clear fun()
----@field update fun(dimensions: table|nil, surfaces: GlassSurfaceRect[]|nil, viewport_w: number|nil, viewport_h: number|nil, dpr: number|nil, blur: number|nil, top_blur: table|nil, tint: table|nil, refraction: number|nil, dispersion: number|nil): boolean
+---@field update fun(dimensions: table|nil, surfaces: GlassSurfaceRect[]|nil, viewport_w: number|nil, viewport_h: number|nil, dpr: number|nil, blur: number|nil, top_blur: table|nil, tint: table|nil, refraction: number|nil, dispersion: number|nil, light: GlassLight|nil): boolean
 ---@field shutdown fun()
 
 local Glass = {}
@@ -125,8 +131,9 @@ function Glass.new(directory)
     ---@param tint table|nil
     ---@param refraction number|nil
     ---@param dispersion number|nil
+    ---@param light GlassLight|nil
     ---@return boolean
-    function material.update(dimensions, surfaces, viewport_w, viewport_h, dpr, blur, top_blur, tint, refraction, dispersion)
+    function material.update(dimensions, surfaces, viewport_w, viewport_h, dpr, blur, top_blur, tint, refraction, dispersion, light)
         local supported = is_supported()
         mp.set_property_native(SUPPORTED, supported)
 
@@ -283,6 +290,26 @@ function Glass.new(directory)
         else
             n_parts = n_parts + 1
             parts[n_parts] = "mzg_tint_r=0.000,mzg_tint_g=0.000,mzg_tint_b=0.000,mzg_tint_a=0.000"
+        end
+
+        -- Aura: the pointer's light, mapped into the video area like the surfaces.
+        local la = 0
+        if type(light) == "table" then
+            la = math_max(0, math_min(1, tonumber(light.a) or 0))
+        end
+        if la > 0.005 then
+            local lx = tonumber(light.x) or 0
+            local ly = tonumber(light.y) or 0
+            local px = in_sync and (lx * W) or (lx * vw_css * sy)
+            local py = in_sync and (ly * H) or (ly * vh_css * sy)
+            n_parts = n_parts + 1
+            parts[n_parts] = string_format(
+                "mzg_lx=%.5f,mzg_ly=%.5f,mzg_la=%.2f,mzg_lp=%.2f",
+                (px - ml) / vw, (py - mt) / vh, la, math_max(0, math_min(1, tonumber(light.p) or 0))
+            )
+        else
+            n_parts = n_parts + 1
+            parts[n_parts] = "mzg_lx=0.00000,mzg_ly=0.00000,mzg_la=0.00,mzg_lp=0.00"
         end
 
         if not overlaps then

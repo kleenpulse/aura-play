@@ -25,7 +25,8 @@ local function refresh()
         config.topBlur,
         config.tint,
         config.refraction,
-        config.dispersion
+        config.dispersion,
+        config.light
     )
 end
 
@@ -47,6 +48,7 @@ mp.register_script_message("config", function(json)
         surfaces = type(parsed.surfaces) == "table" and parsed.surfaces or {},
         topBlur = type(parsed.topBlur) == "table" and parsed.topBlur or nil,
         tint = type(parsed.tint) == "table" and parsed.tint or nil,
+        light = type(parsed.light) == "table" and parsed.light or nil,
     }
     if mp.get_property_native("video-out-params") then
         loaded_media = true

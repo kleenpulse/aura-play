@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CLOSE_BUFFER_MS, T_PANEL_MS } from "../../utils/animationUtils";
+import { glassLightFor, startGlassLight, subscribeGlassLight } from "./glassLight";
 import {
   getGlassBlur,
   getGlassDispersion,
@@ -506,6 +507,8 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
     let boundsRefreshTimer = 0;
     let unsupportedRetries = 0;
     let lastSignature = "";
+    // Aura: the last measured options, so the pointer's light can be resent without measuring again.
+    let lastBase: { surfaces: SurfaceRect[]; viewportW: number; viewportH: number } | null = null;
     let lastTintRgbApplied = "";
     let latestVideoBounds: [number, number, number, number] | null = null;
     let forceBoundsNext = false;
@@ -688,7 +691,7 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
 
       const shouldForceBounds = forceBoundsNext;
       forceBoundsNext = false;
-      const options = {
+      const base = {
         active: true,
         blur: getGlassBlur(),
         refraction: getGlassRefraction(),
@@ -700,6 +703,12 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
         topBlur,
         tint: { r: tint.r, g: tint.g, b: tint.b, a: tint.a },
       };
+      lastBase = base;
+      send(base, shouldForceBounds);
+    };
+
+    const send = (base: { surfaces: SurfaceRect[]; viewportW: number; viewportH: number }, shouldForceBounds: boolean) => {
+      const options = { ...base, light: glassLightFor(base.surfaces, base.viewportW, base.viewportH) };
       const signature = JSON.stringify(options);
       if (signature !== lastSignature || shouldForceBounds) {
         lastSignature = signature;
@@ -778,6 +787,10 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
       }
     };
     immediateFlushCallback = syncNow;
+    const stopGlassLight = startGlassLight();
+    const unsubscribeGlassLight = subscribeGlassLight(() => {
+      if (!disposed && lastBase) send(lastBase, false);
+    });
     animationFlushCallback = (durationMs = ANIMATION_TRACK_MS) => {
       scheduleFrame(durationMs);
     };
@@ -936,6 +949,8 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
 
     return () => {
       disposed = true;
+      unsubscribeGlassLight();
+      stopGlassLight();
       clearAllHybrids();
       if (immediateFlushCallback === syncNow) {
         immediateFlushCallback = null;

@@ -6,6 +6,10 @@
 // surfaces, adds the light catching their rim and the shadow they cast.
 // Loaded by L-MPV and updated through glsl-shader-opts.
 // Up to twenty-four rounded rectangles, in fractions of the video area.
+//
+// Aura: the light leaning toward the pointer, the glint it slides along the
+// rim, the edge fresnel and the press glow follow Liquid Glass UI by Bilal
+// Abdullah Gürşen (MIT, https://github.com/bilalgursen/liquid-glass).
 
 //!PARAM lg_capture
 //!TYPE DYNAMIC float
@@ -83,6 +87,26 @@
 
 //!PARAM mzg_tint_a
 //!TYPE DYNAMIC float
+0.0
+
+//!PARAM mzg_lx
+//!TYPE DYNAMIC float
+0.0
+
+//!PARAM mzg_ly
+//!TYPE DYNAMIC float
+0.0
+
+//!PARAM mzg_la
+//!TYPE DYNAMIC float
+//!MINIMUM 0.0
+//!MAXIMUM 1.0
+0.0
+
+//!PARAM mzg_lp
+//!TYPE DYNAMIC float
+//!MINIMUM 0.0
+//!MAXIMUM 1.0
 0.0
 
 //!PARAM mzg_0x
@@ -662,9 +686,10 @@ vec4 hook() {
 
 // Единая геометрия скругления углов в полном соответствии с правилами CSS border-radius L-MPV:
 // Внешний контур точно повторяет круговой радиус элементов интерфейса без искажения формы.
-float mzg_box_n(vec2 p, float x, float y, float w, float h, float r, out float mh, out float d_bevel, out vec2 bn) {
+float mzg_box_n(vec2 p, float x, float y, float w, float h, float r, out float mh, out float d_bevel, out vec2 bn, out vec4 geo) {
     vec2 half_size = 0.5 * vec2(w, h) * HOOKED_size;
-    vec2 rel = p - (vec2(x, y) * HOOKED_size + half_size);
+    geo = vec4(vec2(x, y) * HOOKED_size + half_size, half_size);
+    vec2 rel = p - geo.xy;
     vec2 abs_rel = abs(rel);
     if (abs_rel.x >= half_size.x + 3.0 || abs_rel.y >= half_size.y + 3.0) {
         mh = 32.0;
@@ -704,32 +729,35 @@ float mzg_box_n(vec2 p, float x, float y, float w, float h, float r, out float m
 
 #define MZG_SLOT_N(idx) \
     if (mzg_##idx##w > 0.0) { \
-        k = mzg_box_n(p, mzg_##idx##x, mzg_##idx##y, mzg_##idx##w, mzg_##idx##h, mzg_##idx##r, kmh, kd_bev, kn); \
+        k = mzg_box_n(p, mzg_##idx##x, mzg_##idx##y, mzg_##idx##w, mzg_##idx##h, mzg_##idx##r, kmh, kd_bev, kn, kgeo); \
         if (mzg_##idx##f < 1.5) { \
-            if (k < d) { d = k; d_bevel = kd_bev; a = mzg_##idx##a; f = mzg_##idx##f; mh = kmh; n = kn; } \
+            if (k < d) { d = k; d_bevel = kd_bev; a = mzg_##idx##a; f = mzg_##idx##f; mh = kmh; n = kn; geo = kgeo; } \
         } else { \
-            if (k < d_sub) { d_sub = k; d_bev_sub = kd_bev; a_sub = mzg_##idx##a; mh_sub = kmh; n_sub = kn; } \
+            if (k < d_sub) { d_sub = k; d_bev_sub = kd_bev; a_sub = mzg_##idx##a; mh_sub = kmh; n_sub = kn; geo_sub = kgeo; } \
         } \
     }
 
 void mzg_sdf_full(
     vec2 p,
-    out float d, out float d_bevel, out float a, out float f, out float mh, out vec2 n,
-    out float d_sub, out float d_bev_sub, out float a_sub, out float mh_sub, out vec2 n_sub
+    out float d, out float d_bevel, out float a, out float f, out float mh, out vec2 n, out vec4 geo,
+    out float d_sub, out float d_bev_sub, out float a_sub, out float mh_sub, out vec2 n_sub, out vec4 geo_sub
 ) {
     float k, kmh, kd_bev;
     vec2 kn;
+    vec4 kgeo;
     d = 1e6;
     d_bevel = 1e6;
     a = 1.0;
     f = 0.0;
     mh = 32.0;
     n = vec2(0.0, -1.0);
+    geo = vec4(0.0, 0.0, 1.0, 1.0);
     d_sub = 1e6;
     d_bev_sub = 1e6;
     a_sub = 1.0;
     mh_sub = 32.0;
     n_sub = vec2(0.0, -1.0);
+    geo_sub = vec4(0.0, 0.0, 1.0, 1.0);
     MZG_SLOT_N(0)  MZG_SLOT_N(1)  MZG_SLOT_N(2)  MZG_SLOT_N(3)
     MZG_SLOT_N(4)  MZG_SLOT_N(5)  MZG_SLOT_N(6)  MZG_SLOT_N(7)
     MZG_SLOT_N(8)  MZG_SLOT_N(9)  MZG_SLOT_N(10) MZG_SLOT_N(11)
@@ -749,6 +777,7 @@ vec3 mzg_sample_glass(
     float frost_val,
     float mh,
     vec2 n,
+    vec4 geo,
     float u,
     float user_blur,
     vec3 tint_rgb,
@@ -874,7 +903,18 @@ vec3 mzg_sample_glass(
 
     // Двунаправленный спекулярный блик (верх-лево + отражённое эхо низ-право) и приглушённое свечение фаски,
     // окрашенное цветами и яркостью сцены (scene_light_gain) вместо белого ореола на тёмном фоне.
-    float light_dir = dot(n, normalize(vec2(-0.55, -0.83)));
+    // Aura: near the pointer the key light leans toward it, aimed from the
+    // surface's middle (scaled by its half size, so a long bar lights the side
+    // the pointer is on, not its far end). The lean fades out by 240 px away.
+    const vec2 key_dir = vec2(-0.5524, -0.8336);
+    vec2 pointer = vec2(mzg_lx, mzg_ly) * HOOKED_size;
+    vec2 to_box = max(abs(pointer - geo.xy) - geo.zw, vec2(0.0));
+    float reach = 1.0 - clamp(length(to_box) / (240.0 * u), 0.0, 1.0);
+    float near = clamp(mzg_la, 0.0, 1.0) * reach * reach;
+    vec2 aim_raw = (pointer - geo.xy) / max(geo.zw, vec2(1.0));
+    vec2 aim = dot(aim_raw, aim_raw) > 1e-6 ? normalize(aim_raw) : key_dir;
+    vec2 light_vec = normalize(mix(key_dir, aim, 0.7 * near) + vec2(1e-5, 0.0));
+    float light_dir = dot(n, light_vec);
     float fp = max(light_dir, 0.0);
     float fn = max(-light_dir, 0.0);
     float d_u = d_val / max(u, 0.5);
@@ -882,6 +922,11 @@ vec3 mzg_sample_glass(
     float spec_top = pow(fp, 1.9) * 0.46;
     float spec_bot = pow(fn, 2.2) * 0.22;
     float rim_highlight = rim_line * (0.08 + spec_top + spec_bot);
+    // Aura: a fresnel edge on the side facing the light, and a glint that
+    // slides along the rim under the pointer.
+    float fresnel = pow(clamp(1.0 - normal.z, 0.0, 1.0), 4.0) * fp;
+    float to_pointer = length(p - pointer) / (70.0 * u);
+    float glint = clamp(mzg_la, 0.0, 1.0) * exp(-to_pointer * to_pointer);
     float inner_glow = pow(rim_t, 2.4) * 0.032 * (0.45 + 0.55 * abs(light_dir));
     float sheen = 0.032 * clamp(refract_scale, 0.0, 1.4) * (n_cos2 * bevel_smooth);
     float scene_light_gain = mix(0.26, 1.0, smoothstep(0.03, 0.44, under));
@@ -891,7 +936,26 @@ vec3 mzg_sample_glass(
         ? mix(scene_edge_tint, clamp(tint_rgb * 1.50 + vec3(0.28), 0.0, 1.0), 0.42 * tint_a)
         : scene_edge_tint;
     float layer_gain = mix(1.0, 0.62, is_nested);
-    g += mzg_lens * layer_gain * scene_light_gain * bright_guard * rim_tint * (rim_highlight * 0.55 + inner_glow + sheen);
+    g += mzg_lens * layer_gain * scene_light_gain * bright_guard * rim_tint * (rim_highlight * 0.55 + inner_glow + sheen + fresnel * 0.3);
+    // The pointer's light lands nearly white, as a real light does, and is not
+    // dimmed as far as the scene's own light on a dark picture.
+    float pointer_gain = bright_guard * mix(0.62, 1.0, smoothstep(0.03, 0.44, under));
+    vec3 pointer_tint = mix(rim_tint, vec3(1.0), 0.55);
+    g += mzg_lens * layer_gain * pointer_gain * pointer_tint * (rim_line * glint * 0.42 + fresnel * near * 1.6);
+
+    // Aura: a press lets light into the glass where it lands. The glow lifts
+    // the glass's own brightness (L^(1/(1+g))), so it keeps its colour, and a
+    // faint white flash sits at the press point.
+    float press = clamp(mzg_lp, 0.0, 1.0) * clamp(mzg_la, 0.0, 1.0);
+    if (press > 0.002) {
+        float from_press = length(p - pointer);
+        float glow_t = from_press / (90.0 * u);
+        float glow = press * 1.2 * exp(-glow_t * glow_t) * layer_gain;
+        float gl = max(dot(g, luma), 1e-4);
+        g *= pow(gl, 1.0 / (1.0 + glow)) / gl;
+        float flash = press * 0.16 * max(1.0 - from_press / (56.0 * u), 0.0);
+        g = mix(g, vec3(1.0), flash);
+    }
 
     return g;
 }
@@ -904,9 +968,11 @@ vec4 hook() {
 
     float d, d_bevel, alpha, frost, min_half;
     vec2 n;
+    vec4 geo;
     float d_sub, d_bev_sub, a_sub, mh_sub;
     vec2 n_sub;
-    mzg_sdf_full(p, d, d_bevel, alpha, frost, min_half, n, d_sub, d_bev_sub, a_sub, mh_sub, n_sub);
+    vec4 geo_sub;
+    mzg_sdf_full(p, d, d_bevel, alpha, frost, min_half, n, geo, d_sub, d_bev_sub, a_sub, mh_sub, n_sub, geo_sub);
 
     // Истинная евклидова норма экранных производных (строго до условных выходов, для всех 2x2 квадов GPU)
     float aa_base = max(length(vec2(dFdx(d), dFdy(d))), 0.75);
@@ -968,7 +1034,7 @@ vec4 hook() {
 
     if (d < 0.5) {
         vec3 g_base = mzg_sample_glass(
-            p, d, d_bevel, frost, min_half, n, u, user_blur, tint_rgb, tint_a, 0.0
+            p, d, d_bevel, frost, min_half, n, geo, u, user_blur, tint_rgb, tint_a, 0.0
         );
         float m = clamp(0.5 - d / aa_base, 0.0, 1.0) * mzg_strength * alpha;
         out_rgb = mix(out_rgb, g_base, m);
@@ -976,7 +1042,7 @@ vec4 hook() {
 
     if (d_sub < 0.5) {
         vec3 g_sub = mzg_sample_glass(
-            p, d_sub, d_bev_sub, 1.0, mh_sub, n_sub, u, user_blur, tint_rgb, tint_a, 1.0
+            p, d_sub, d_bev_sub, 1.0, mh_sub, n_sub, geo_sub, u, user_blur, tint_rgb, tint_a, 1.0
         );
         float m_sub = clamp(0.5 - d_sub / aa_sub, 0.0, 1.0) * mzg_strength * a_sub;
         out_rgb = mix(out_rgb, g_sub, m_sub);
