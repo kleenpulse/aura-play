@@ -64,6 +64,17 @@ describe("float mode", () => {
     expect(calls.at(-1)).toEqual({ command: "refit_float", args: { aspect: 1 } });
   });
 
+  test("a film of the shape the window already has sends nothing", async () => {
+    await enterFloat(2.39);
+    refitFloat(2.39);
+    refitFloat(2.392);
+    refitFloat(0);
+    expect(calls.map((c) => c.command)).toEqual(["set_float_mode"]);
+    refitFloat(16 / 9);
+    refitFloat(16 / 9);
+    expect(calls.filter((c) => c.command === "refit_float")).toEqual([{ command: "refit_float", args: { aspect: 16 / 9 } }]);
+  });
+
   test("a song or an unknown size floats as 16:9", () => {
     expect(floatAspect(1920, 800)).toBe(2.4);
     expect(floatAspect(0, 0)).toBeCloseTo(16 / 9);

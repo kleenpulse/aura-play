@@ -174,7 +174,8 @@ unsafe extern "system" fn aspect_ratio_subclass_proc(
     match msg {
         // While the mini player is up the window shows the library, so any shape goes.
         // Only when windows follow the video; by default any shape goes (window_memory.rs).
-        WM_SIZING if !crate::commands::is_mini_player() && crate::window_memory::fits_video() => {
+        // A floating window always keeps the film's shape (float_mode.rs).
+        WM_SIZING if !crate::commands::is_mini_player() && (crate::window_memory::fits_video() || crate::commands::is_float_mode()) => {
             let rect_ptr = lparam.0 as *mut RECT;
             if !rect_ptr.is_null() {
                 let rect = &mut *rect_ptr;
