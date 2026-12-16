@@ -18,6 +18,7 @@ import { useWatchHistory } from "../../hooks/useWatchHistory";
 import { showOsd } from "../../hooks/useOsd";
 import {
   baseName,
+  folderLabels,
   libraryApi,
   mergeEntries,
   isAudioPath,
@@ -432,7 +433,11 @@ export function ExplorerHome({
     const key = pathKey(menu.entry.path);
     for (const where of ["videos", "music"] as const) {
       const folder = folders[where].find((item) => pathKey(item.path) === key);
-      if (folder) return { section: where, folder };
+      if (!folder) continue;
+      // Named as Home's tiles name it, so two folders called "Videos" can be told apart.
+      const seen = new Set<string>();
+      const present = [...folders.videos, ...folders.music].filter((item) => !item.missing && !seen.has(item.path) && seen.add(item.path));
+      return { section: where, folder, label: folderLabels(present).get(folder.path) ?? folder.name };
     }
     return null;
   }, [folders, menu]);
@@ -496,14 +501,11 @@ export function ExplorerHome({
             <SectionHeader
               section={route.section}
               tab={tab}
-              folders={sectionFolders}
               onTab={(value) => {
                 setTabs((current) => ({ ...current, [route.section]: value }));
                 store(TAB_KEY + route.section, value);
               }}
               onAdd={() => void addFolder(route.section)}
-              onOpen={(folder) => openFolder(folder.path)}
-              onRemove={(folder) => void removeFolder(route.section, folder)}
             />
           )}
 
@@ -564,7 +566,7 @@ export function ExplorerHome({
               </button>
               {menuRoot && (
                 <button type="button" role="menuitem" onClick={() => { setMenu(null); void removeFolder(menuRoot.section, menuRoot.folder); }}>
-                  {t.removeFolder(menuRoot.folder.name)}
+                  {t.removeFolder(menuRoot.label)}
                 </button>
               )}
             </>
