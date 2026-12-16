@@ -8,6 +8,7 @@ import { playbackPollDelay } from "../utils/playbackPolling";
 import { elasticOnPoll } from "../utils/elasticTime";
 import { ghostsOnPoll } from "../utils/ghosts";
 import { cutsOnPoll } from "../utils/cuts";
+import { settleHudForIdle } from "../utils/hudIdle";
 
 export interface PlaylistItem {
   index: number;
@@ -402,11 +403,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
     if (idleTimer.current) window.clearTimeout(idleTimer.current);
 
     idleTimer.current = window.setTimeout(() => {
-      const currentUIOpen = !!document.querySelector(
-        "[data-liquid-glass-menu], .track-popover, .controls-overflow, .modal, .settings-side-panel, .context-menu, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay"
-      );
-      const isDragging = !!document.querySelector("[data-liquid-glass-drag], .timeline--dragging");
-      if (!currentUIOpen && !isDragging) {
+      if (settleHudForIdle()) {
         isIdleRef.current = true;
         setIsIdle(true);
       } else {
@@ -421,11 +418,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       if (idleTimer.current) window.clearTimeout(idleTimer.current);
 
       idleTimer.current = window.setTimeout(() => {
-        const currentUIOpen = !!document.querySelector(
-          "[data-liquid-glass-menu], .track-popover, .controls-overflow, .modal, .settings-side-panel, .context-menu, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay"
-        );
-        const isDragging = !!document.querySelector("[data-liquid-glass-drag], .timeline--dragging");
-        if (!currentUIOpen && !isDragging) {
+        if (settleHudForIdle()) {
           isIdleRef.current = true;
           setIsIdle(true);
         } else {
