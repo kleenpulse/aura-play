@@ -45,6 +45,8 @@ void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
 export interface Uniforms {
   f1(name: string, value: number): void;
   f3(name: string, a: number, b: number, c: number): void;
+  /** A row of RGBA bytes as a texture on unit 0, sampled linearly (one per visual). */
+  row(name: string, rgba: Uint8Array): void;
 }
 
 function compile(gl: WebGLRenderingContext, type: number, source: string, name: string): WebGLShader | null {
@@ -97,9 +99,30 @@ export function shaderVisual(
     if (!locations.has(uniform)) locations.set(uniform, gl.getUniformLocation(program, uniform));
     return locations.get(uniform) ?? null;
   };
+  let texture: WebGLTexture | null = null;
+  let texels = 0;
   const uniforms: Uniforms = {
     f1: (uniform, value) => gl.uniform1f(at(uniform), value),
     f3: (uniform, a, b, c) => gl.uniform3f(at(uniform), a, b, c),
+    row: (uniform, rgba) => {
+      const width = rgba.length >> 2;
+      if (!texture) {
+        texture = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.uniform1i(at(uniform), 0);
+      }
+      if (width !== texels) {
+        texels = width;
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      }
+    },
   };
 
   return {
@@ -114,6 +137,7 @@ export function shaderVisual(
       return moving;
     },
     dispose() {
+      if (texture) gl.deleteTexture(texture);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
       gl.deleteShader(vertex);

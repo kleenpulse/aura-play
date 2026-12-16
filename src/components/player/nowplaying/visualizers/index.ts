@@ -1,14 +1,15 @@
 /**
  * Now Playing's visualizers, and which one is chosen for each place: the
  * strip under the song's name, and the backdrop behind the whole view. The
- * default is the Wanheda island as it is: its bars, and its glow behind.
+ * defaults are the island's bars and the horizon glow behind them.
  * Chosen in Settings → Appearance → Now Playing; kept on this device.
  */
 import { useSyncExternalStore } from "react";
 import { AURORA } from "./aurora";
 import { CLASSIC } from "./classic";
 import { FORESIGHT } from "./foresight";
-import { ISLAND_BARS, ISLAND_GLOW } from "./island";
+import { ISLAND_BARS } from "./island";
+import { HORIZON_GLOW, SILK_RIBBON } from "./lightWaves";
 import { NEBULA } from "./nebula";
 import { RIPPLES } from "./ripples";
 import { HORIZON, WATERFALL } from "./spectrogram";
@@ -23,7 +24,8 @@ export const VISUALIZERS: readonly VisualizerDef[] = [
   HORIZON,
   FORESIGHT,
   ...CLASSIC,
-  ISLAND_GLOW,
+  HORIZON_GLOW,
+  SILK_RIBBON,
   WATERFALL,
   AURORA,
   NEBULA,
@@ -31,7 +33,7 @@ export const VISUALIZERS: readonly VisualizerDef[] = [
   STARFIELD,
 ];
 
-export const DEFAULT_CHOICE: Record<Placement, string> = { strip: ISLAND_BARS.id, backdrop: ISLAND_GLOW.id };
+export const DEFAULT_CHOICE: Record<Placement, string> = { strip: ISLAND_BARS.id, backdrop: HORIZON_GLOW.id };
 const KEYS: Record<Placement, string> = { strip: "aura-np-visual-strip", backdrop: "aura-np-visual-backdrop" };
 const listeners = new Set<() => void>();
 

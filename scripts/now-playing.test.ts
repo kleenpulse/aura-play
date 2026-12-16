@@ -228,10 +228,10 @@ describe("the visualizer list", () => {
     for (const item of VISUALIZERS) expect(item.label.en && item.label.ru).toBeTruthy();
   });
 
-  test("the defaults are the island, one for each place", () => {
-    expect(DEFAULT_CHOICE).toEqual({ strip: "island", backdrop: "island-glow" });
+  test("the defaults are the island's bars and the horizon glow", () => {
+    expect(DEFAULT_CHOICE).toEqual({ strip: "island", backdrop: "horizon-glow" });
     expect(visualizersFor("strip").map((item) => item.id)).toContain("island");
-    expect(visualizersFor("backdrop").map((item) => item.id)).toEqual(["island-glow", "waterfall", "aurora", "nebula", "ripples", "starfield"]);
+    expect(visualizersFor("backdrop").map((item) => item.id)).toEqual(["horizon-glow", "silk-ribbon", "waterfall", "aurora", "nebula", "ripples", "starfield"]);
     expect(visualizersFor("strip").slice(0, 3).map((item) => item.id)).toEqual(["island", "horizon", "foresight"]);
   });
 });
