@@ -6,13 +6,15 @@
  * `html[data-float]` is set while floating, so styles can drop the title bar
  * and the full controls without each component asking.
  */
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCustomHotkeys, getKeyDisplay } from "./hotkeyUtils";
 import { expandMiniPlayer, isMiniPlayer } from "./miniPlayer";
 
 let floating = false;
 let busy = false;
+/** The film shape the float window was last given, so the same one is not sent twice. */
+let shape = 0;
 const listeners = new Set<() => void>();
 
 function set(next: boolean) {
@@ -52,6 +54,7 @@ export async function enterFloat(aspect: number): Promise<boolean> {
   try {
     if (isMiniPlayer()) await expandMiniPlayer();
     set(await invoke<boolean>("set_float_mode", { active: true, aspect }));
+    if (floating) shape = aspect;
   } catch (error) {
     console.error("Float mode:", error);
   } finally {
@@ -81,7 +84,22 @@ export function toggleFloat(aspect: number): void {
 
 /** A new film while floating: same width and corner, the new film's shape. */
 export function refitFloat(aspect: number): void {
-  if (floating) void invoke("refit_float", { aspect }).catch(() => {});
+  if (!floating || !(aspect > 0) || Math.abs(aspect - shape) < 0.005) return;
+  shape = aspect;
+  void invoke("refit_float", { aspect }).catch(() => {});
+}
+
+/**
+ * While floating, the window takes each film's shape (the next episode, a
+ * rotated clip), whether or not the normal window follows the video.
+ * Sizes from mpv are the displayed ones, so anamorphic films come out right.
+ */
+export function useFloatFollowsFilm(width: number | undefined, height: number | undefined): void {
+  const floating = useFloatMode();
+  const aspect = width && height && width > 0 && height > 0 ? width / height : 0;
+  useEffect(() => {
+    if (floating && aspect) refitFloat(aspect);
+  }, [floating, aspect]);
 }
 
 /** "  (J)", or nothing when the action has no key. */

@@ -27,7 +27,7 @@ import { MiniCard } from "./components/player/mini/MiniCard";
 import { MiniToggle } from "./components/player/mini/MiniToggle";
 import { isMiniPlayer, setMiniPlayer, toggleMiniPlayer, useMiniPlayer } from "./utils/miniPlayer";
 import { FloatControls, FloatToggle } from "./components/player/float/FloatControls";
-import { exitFloat, floatAspect, isFloatMode, refitFloat, toggleFloat, useFloatMode } from "./utils/floatMode";
+import { exitFloat, floatAspect, isFloatMode, toggleFloat, useFloatFollowsFilm, useFloatMode } from "./utils/floatMode";
 import { isAudioPath } from "./utils/library";
 import { NowPlaying } from "./components/player/nowplaying/NowPlaying";
 import "./index.css";
@@ -122,6 +122,7 @@ function App() {
   }, [hasMedia]);
   // Float: the whole window is a small player on top of everything.
   const floating = useFloatMode() && hasMedia;
+  useFloatFollowsFilm(mediaInfo?.width, mediaInfo?.height);
   // The window keeps the user's size unless they chose to fit it to each video.
   const windowFitsVideo = useWindowSizeMode() === "fit";
   useWindowRectMemory();
@@ -585,11 +586,8 @@ function App() {
       const isAspectChanged = Math.abs(prevAspect - curAspect)> 0.01;
 
       if (isNewFile || isAspectChanged) {
-        // Floating: take the film's shape now, size the window for it once Float ends.
-        if (isFloatMode()) {
-          refitFloat(curAspect);
-          return;
-        }
+        // Floating: useFloatFollowsFilm shapes the window; size it for this film once Float ends.
+        if (isFloatMode()) return;
         lastSizedVideoRef.current = {
           path: mediaInfo.path,
           width: mediaInfo.width,

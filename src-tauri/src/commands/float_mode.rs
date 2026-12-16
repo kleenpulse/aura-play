@@ -56,19 +56,22 @@ fn shape(aspect: f64) -> f64 {
     if aspect.is_finite() && aspect > 0.0 { aspect } else { 16.0 / 9.0 }
 }
 
-/// Height for a width: the film's shape, kept between a wide letterbox and a square.
-fn height_for(width: u32, aspect: f64) -> u32 {
-    let width = f64::from(width);
-    (width / shape(aspect)).clamp(width / 2.4, width).round() as u32
+/// The film's exact shape near `width`: grown to the float minimum, then
+/// shrunk to `max` (the screen wins when they disagree). Physical pixels.
+fn film_size(width: u32, aspect: f64, scale: f64, max: (u32, u32)) -> (u32, u32) {
+    let aspect = shape(aspect);
+    let min_width = (FLOAT_MIN_SIZE.0 * scale).max(FLOAT_MIN_SIZE.1 * scale * aspect);
+    let width = f64::from(width).max(min_width).min(f64::from(max.0)).min(f64::from(max.1) * aspect).max(1.0);
+    (width.round() as u32, (width / aspect).round().max(1.0) as u32)
 }
 
-/// The top of a window of `height` that replaces `rect`. One in the lower half
-/// of the screen keeps its bottom edge and one in the upper half its top edge,
-/// so a window docked to a corner stays docked; it never leaves the screen.
-fn anchored_y(rect: Rect, height: u32, work: Rect) -> i32 {
-    let lower = rect.y + rect.height as i32 / 2 > work.y + work.height as i32 / 2;
-    let y = if lower { rect.y + rect.height as i32 - height as i32 } else { rect.y };
-    y.min(work.y + work.height as i32 - height as i32).max(work.y)
+/// Where an edge of length `len` goes when the window it replaces sat at
+/// `pos` with length `old`: a window in the far half keeps its far edge, so
+/// one docked to a corner stays docked. It never leaves `start..start+span`.
+fn anchored(pos: i32, old: u32, len: u32, start: i32, span: u32) -> i32 {
+    let far = pos + old as i32 / 2 > start + span as i32 / 2;
+    let at = if far { pos + old as i32 - len as i32 } else { pos };
+    at.min(start + span as i32 - len as i32).max(start)
 }
 
 /// Where a float window goes on a screen whose usable area is `work`. The
@@ -77,12 +80,8 @@ fn anchored_y(rect: Rect, height: u32, work: Rect) -> i32 {
 pub fn float_rect(work: Rect, scale: f64, aspect: f64, last: Option<Rect>) -> Rect {
     let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
     let inset = (FLOAT_INSET * scale).round() as i32;
-    let max_width = work.width.saturating_sub(2 * inset as u32).max(1);
-    let width = last
-        .map(|rect| rect.width)
-        .unwrap_or((FLOAT_WIDTH * scale).round() as u32)
-        .clamp(((FLOAT_MIN_SIZE.0 * scale).round() as u32).min(max_width), max_width);
-    let height = height_for(width, aspect).min(work.height.saturating_sub(2 * inset as u32).max(1));
+    let max = (work.width.saturating_sub(2 * inset as u32).max(1), work.height.saturating_sub(2 * inset as u32).max(1));
+    let (width, height) = film_size(last.map(|rect| rect.width).unwrap_or((FLOAT_WIDTH * scale).round() as u32), aspect, scale, max);
     let fits = |rect: &Rect| {
         rect.x >= work.x
             && rect.y >= work.y
@@ -90,7 +89,12 @@ pub fn float_rect(work: Rect, scale: f64, aspect: f64, last: Option<Rect>) -> Re
             && rect.y + rect.height as i32 <= work.y + work.height as i32
     };
     match last.filter(fits) {
-        Some(rect) => Rect { x: rect.x, y: anchored_y(rect, height, work), width, height },
+        Some(rect) => Rect {
+            x: anchored(rect.x, rect.width, width, work.x, work.width),
+            y: anchored(rect.y, rect.height, height, work.y, work.height),
+            width,
+            height,
+        },
         None => Rect {
             x: work.x + work.width as i32 - inset - width as i32,
             y: work.y + work.height as i32 - inset - height as i32,
@@ -100,10 +104,17 @@ pub fn float_rect(work: Rect, scale: f64, aspect: f64, last: Option<Rect>) -> Re
     }
 }
 
-/// A float window given a new film's shape: same width, same docked edge.
-pub fn refit_rect(current: Rect, aspect: f64, work: Rect) -> Rect {
-    let height = height_for(current.width, aspect).min(work.height.max(1));
-    Rect { x: current.x, y: anchored_y(current, height, work), width: current.width, height }
+/// A float window given a new film's shape: the same width where the screen
+/// allows, docked to the same edges.
+pub fn refit_rect(current: Rect, aspect: f64, scale: f64, work: Rect) -> Rect {
+    let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+    let (width, height) = film_size(current.width, aspect, scale, (work.width.max(1), work.height.max(1)));
+    Rect {
+        x: anchored(current.x, current.width, width, work.x, work.width),
+        y: anchored(current.y, current.height, height, work.y, work.height),
+        width,
+        height,
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -224,16 +235,19 @@ pub fn refit_float(window: WebviewWindow, aspect: f64) -> Result<(), String> {
         return Ok(());
     }
     let current = current_rect(&window)?;
-    let work = window
-        .current_monitor()
-        .ok()
-        .flatten()
+    let monitor = window.current_monitor().ok().flatten();
+    let scale = monitor.as_ref().map_or(1.0, |m| m.scale_factor());
+    let work = monitor
         .map(|monitor| {
             let area = monitor.work_area();
             Rect { x: area.position.x, y: area.position.y, width: area.size.width, height: area.size.height }
         })
         .unwrap_or(current);
-    place(&window, refit_rect(current, aspect, work))
+    let target = refit_rect(current, aspect, scale, work);
+    if target == current {
+        return Ok(());
+    }
+    place(&window, target)
 }
 
 #[cfg(test)]
@@ -251,10 +265,18 @@ mod tests {
     }
 
     #[test]
-    fn tall_and_wide_films_stay_between_letterbox_and_square() {
-        assert_eq!(float_rect(SCREEN, 1.0, 9.0 / 16.0, None).height, 400);
-        assert_eq!(float_rect(SCREEN, 1.0, 4.0, None).height, 167);
+    fn every_film_keeps_its_exact_shape() {
+        let tall = float_rect(SCREEN, 1.0, 9.0 / 16.0, None);
+        assert_eq!((tall.width, tall.height), (400, 711));
+        let scope = float_rect(SCREEN, 1.0, 2.39, None);
+        assert_eq!((scope.width, scope.height), (400, 167));
         assert_eq!(float_rect(SCREEN, 1.0, f64::NAN, None).height, 225);
+        // Too flat for the minimum height: it grows wider instead of losing its shape.
+        let flat = float_rect(SCREEN, 1.0, 4.0, None);
+        assert_eq!((flat.width, flat.height), (540, 135));
+        // Too tall for the screen: it shrinks, still in shape.
+        let low = float_rect(Rect { x: 0, y: 0, width: 1920, height: 500 }, 1.0, 9.0 / 16.0, None);
+        assert_eq!((low.width, low.height), (263, 468));
     }
 
     #[test]
@@ -272,6 +294,7 @@ mod tests {
         let placed = float_rect(tiny, 1.0, 16.0 / 9.0, None);
         assert!(placed.width <= 268 && placed.height <= 168);
         assert!(placed.x >= 0 && placed.y >= 0);
+        assert!((f64::from(placed.width) / f64::from(placed.height) - 16.0 / 9.0).abs() < 0.02);
     }
 
     #[test]
@@ -288,13 +311,23 @@ mod tests {
     #[test]
     fn refitting_keeps_the_width_and_the_docked_edge() {
         let now = Rect { x: 1504, y: 799, width: 400, height: 225 };
-        let square = refit_rect(now, 1.0, SCREEN);
+        let square = refit_rect(now, 1.0, 1.0, SCREEN);
         assert_eq!(square, Rect { x: 1504, y: 624, width: 400, height: 400 });
         assert_eq!(square.y + square.height as i32, now.y + now.height as i32);
-        let up = refit_rect(Rect { x: 16, y: 16, width: 400, height: 225 }, 1.0, SCREEN);
+        let up = refit_rect(Rect { x: 16, y: 16, width: 400, height: 225 }, 1.0, 1.0, SCREEN);
         assert_eq!((up.y, up.height), (16, 400));
         // Never pushed off the screen.
-        let edge = refit_rect(Rect { x: 16, y: 300, width: 400, height: 225 }, 9.0 / 16.0, Rect { x: 0, y: 0, width: 1920, height: 600 });
+        let edge = refit_rect(Rect { x: 16, y: 300, width: 400, height: 225 }, 9.0 / 16.0, 1.0, Rect { x: 0, y: 0, width: 1920, height: 600 });
         assert!(edge.y >= 0 && edge.y + edge.height as i32 <= 600);
+        assert_eq!((edge.width, edge.height), (338, 600));
+        // Narrowed in the right-hand corner, it keeps its right edge.
+        let right = refit_rect(Rect { x: 1504, y: 300, width: 400, height: 225 }, 9.0 / 16.0, 1.0, Rect { x: 0, y: 0, width: 1920, height: 600 });
+        assert_eq!(right.x + right.width as i32, 1904);
+    }
+
+    #[test]
+    fn a_film_of_the_same_shape_leaves_the_window_alone() {
+        let now = Rect { x: 1504, y: 799, width: 400, height: 225 };
+        assert_eq!(refit_rect(now, 16.0 / 9.0, 1.0, SCREEN), now);
     }
 }
