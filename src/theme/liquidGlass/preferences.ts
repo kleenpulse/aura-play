@@ -19,7 +19,7 @@ const REFRACTION_KEY = "l-mpv-liquid-glass-refraction";
 const DISPERSION_KEY = "l-mpv-liquid-glass-dispersion";
 const TINT_KEY = "l-mpv-liquid-glass-tint";
 
-export const DEFAULT_GLASS_BLUR = 90;
+export const DEFAULT_GLASS_BLUR = 40;
 /** Стандартная степень преломления (1.0× в шейдере, соответствует эталону Portable-L-MPV). */
 export const DEFAULT_GLASS_REFRACTION = 5;
 export const MAX_GLASS_REFRACTION = 10;
