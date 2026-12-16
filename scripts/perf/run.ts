@@ -9,7 +9,7 @@
 // See scripts/perf/README.md for the method.
 import { spawn, type Subprocess } from "bun";
 import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Cdp, waitForCdp } from "./cdp";
 import { parentPid, processCpuSeconds } from "./host-cpu";
@@ -64,8 +64,10 @@ async function session(exe: string | undefined, label: string, rounds: number): 
     if (await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false)) {
       throw new Error(`port ${port} is already in use: close that Aura first, or attach to it without --exe`);
     }
-    app = spawn([exe], {
-      cwd: dirname(exe),
+    // Absolute, because Aura starts in its own folder.
+    const path = resolve(exe);
+    app = spawn([path], {
+      cwd: dirname(path),
       env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
       stdout: "ignore",
       stderr: "ignore",
