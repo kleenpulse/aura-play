@@ -162,3 +162,6 @@ unpacked-*/
 
 # Local design-lint tool settings and cache (not part of the project)
 /.impeccable/
+
+# Performance harness results (scripts/perf)
+perf-results/
