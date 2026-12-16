@@ -1,21 +1,16 @@
 /**
- * The island: the two visuals of the Wanheda dynamic island's media activity,
- * brought over as they are.
+ * The island: the Wanheda dynamic island's media equalizer, brought over as
+ * it is. (Its card's glow was the first backdrop; the horizon glow in
+ * lightWaves.ts has taken its place.)
  *
  * - Island bars: the pill's equalizer. Four bars, the spectrum in four bands
  *   spaced like hearing; each bar keeps an auto-gain (its recent floor and
  *   ceiling) and is stretched across that span, so the hats dance as hard as
  *   the kick. Bars snap up and drop fast.
- * - Island glow: the card's backdrop. A liquid of light rising from the
- *   bottom centre: the overall level lifts the surface and quickens its roll,
- *   the bass swells the centre and brightens the core; a light blur keeps
- *   the surface liquid. It settles to a low glow on pause.
  *
- * The island reads an AnalyserNode; here the map is read instead, and the
- * glow's rise is fed what arrives in the next moment, so it crests on the
- * beat rather than after it.
+ * The island reads an AnalyserNode; here the map is read instead.
  */
-import { ease, mixRgb, rgba, vivid, type Rgb, type Visual, type VisualFrame, type VisualizerDef } from "./types";
+import type { Visual, VisualFrame, VisualizerDef } from "./types";
 
 // ─── Levels (the island's lib/media/levels.ts) ─────────
 
@@ -123,112 +118,9 @@ function islandBars(canvas: HTMLCanvasElement): Visual | null {
   };
 }
 
-// ─── Island glow ───────────────────────────────────────
-
-/** The surface's height at rest, and how much more the music adds, as parts of the view. */
-const GLOW_REST = 0.12;
-const GLOW_LIFT = 0.14;
-/** The highest the surface may reach, from the bottom; a peak past it is pressed flat, softly. */
-const CEILING = 0.4;
-/** Reduced motion: the still glow's stand-in level. */
-const GLOW_STILL = 0.3;
-
-function islandGlow(canvas: HTMLCanvasElement): Visual | null {
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  const state = { energy: 0, bass: 0, phase: 0 };
-  const gain = newGain();
-  const aheadGain = newGain();
-  return {
-    resize(nextWidth, nextHeight, nextDpr) {
-      [width, height, dpr] = [nextWidth, nextHeight, nextDpr];
-    },
-    draw(frame: VisualFrame) {
-      const { dt, playing: on } = frame;
-      if (frame.reduced) {
-        state.energy = on ? GLOW_STILL : 0;
-        state.bass = on ? GLOW_STILL : 0;
-      } else {
-        const levels = on && frame.map ? autoGain(gain, groupLevels(frame.bands)) : [];
-        const coming = on && frame.map ? autoGain(aheadGain, groupLevels(frame.ahead)) : [];
-        const mean = (values: number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0);
-        // The rise aims at what is about to arrive, so the swell crests on the beat.
-        const energy = Math.max(mean(levels), mean(coming) * 0.9);
-        const bass = Math.max(levels[0] ?? 0, (coming[0] ?? 0) * 0.9);
-        // Rises quickly, falls slowly: a beat lifts it, the fall reads as liquid settling.
-        state.energy = ease(state.energy, energy, dt, energy > state.energy ? 9 : 2.5);
-        state.bass = ease(state.bass, bass, dt, bass > state.bass ? 14 : 3.5);
-        if (on) state.phase += dt * (0.8 + state.energy * 1.4);
-      }
-
-      const signal: Rgb = vivid(mixRgb(frame.colors.tint, frame.colors.accent, 0.25));
-      const light: Rgb = [255, 255, 255];
-      const w = width;
-      const h = height;
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      context.clearRect(0, 0, w, h);
-
-      const level = h * (1 - (GLOW_REST + state.energy * GLOW_LIFT));
-      const swell = h * (0.03 + state.bass * 0.07);
-      const roll = 3 + state.energy * 8;
-      const lid = h * (1 - CEILING);
-      // A hump at the centre (where the sound "comes from") on two rolling sines,
-      // squeezed to a fifth of whatever pokes above the lid.
-      const surface = (x: number) => {
-        const u = x / w - 0.5;
-        const y = level - swell * Math.exp(-(u * u) / 0.05) + Math.sin(x * 0.018 + state.phase) * roll * 0.6 + Math.sin(x * 0.031 - state.phase * 1.4) * roll * 0.4;
-        return y < lid ? lid - (lid - y) * 0.2 : y;
-      };
-      const crest = Math.max(level - swell - roll, lid - (lid - (level - swell - roll)) * 0.2);
-      const line = new Path2D();
-      line.moveTo(0, surface(0));
-      for (let x = 4; x <= w + 4; x += 4) line.lineTo(x, surface(x));
-      const liquid = new Path2D(line);
-      liquid.lineTo(w, h);
-      liquid.lineTo(0, h);
-      liquid.closePath();
-
-      // The body: the signal, deepening from the surface down.
-      const body = context.createLinearGradient(0, crest, 0, h);
-      // Lighter than the island's card: here the liquid spans a whole window.
-      body.addColorStop(0, rgba(signal, 0.34));
-      body.addColorStop(0.45, rgba(signal, 0.16));
-      body.addColorStop(1, rgba(signal, 0.28));
-      context.fillStyle = body;
-      context.fill(liquid);
-
-      // The core: a pool of light at the bottom centre that the bass brightens.
-      const core = context.createRadialGradient(w / 2, h, 0, w / 2, h, w * 0.45);
-      core.addColorStop(0, rgba(mixRgb(signal, light, 0.35), 0.18 + state.bass * 0.32));
-      core.addColorStop(1, rgba(signal, 0));
-      context.fillStyle = core;
-      context.fill(liquid);
-
-      // The surface itself catches the light: a thin bright rolling edge.
-      context.lineWidth = 2 + state.energy * 2;
-      context.strokeStyle = rgba(mixRgb(signal, light, 0.55), 0.45 + state.energy * 0.45);
-      context.stroke(line);
-
-      return on || state.energy > 0.003 || state.bass > 0.003;
-    },
-    dispose() {},
-  };
-}
-
 export const ISLAND_BARS: VisualizerDef = {
   id: "island",
   label: { en: "Island bars", ru: "Столбики острова" },
   placement: "strip",
   create: islandBars,
-};
-
-export const ISLAND_GLOW: VisualizerDef = {
-  id: "island-glow",
-  label: { en: "Island glow", ru: "Свечение острова" },
-  placement: "backdrop",
-  className: "np-visual--blur",
-  create: islandGlow,
 };

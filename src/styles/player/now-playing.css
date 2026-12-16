@@ -164,15 +164,21 @@
   height: 100%;
 }
 
-/* The island glow: a liquid of light. The island fogs it with a 12px blur on
-   a card a few hundred pixels wide; across a whole window that much reads as
-   haze, so here the blur only softens the surface into a liquid edge. The
-   canvas runs past the edges so even that never shows a hard side. */
-.np-visual--blur {
-  inset: -8px;
-  width: calc(100% + 16px);
-  height: calc(100% + 16px);
-  filter: blur(2px);
+/* The horizon glow and the silk ribbon were made for a short player card;
+   across a whole window they flood the view and wash out the song's name.
+   So their canvas keeps a card's proportions: a band along the bottom,
+   its top fading out so the light has no edge. */
+.np-visual--band {
+  inset: auto 0 0 0;
+  height: 42%;
+  mask-image: linear-gradient(to bottom, transparent, #000 45%);
+}
+
+/* The silk ribbon: out of focus on purpose, so the ribbons read as depth
+   behind the song's name. Scaled a little so the blur never shows an edge. */
+.np-visual--silk {
+  filter: blur(10px);
+  transform: scale(1.06);
 }
 
 /* Drawn on black, added as light: black adds nothing to the tinted field. */
