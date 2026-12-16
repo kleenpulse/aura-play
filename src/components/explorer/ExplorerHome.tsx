@@ -496,14 +496,11 @@ export function ExplorerHome({
             <SectionHeader
               section={route.section}
               tab={tab}
-              folders={sectionFolders}
               onTab={(value) => {
                 setTabs((current) => ({ ...current, [route.section]: value }));
                 store(TAB_KEY + route.section, value);
               }}
               onAdd={() => void addFolder(route.section)}
-              onOpen={(folder) => openFolder(folder.path)}
-              onRemove={(folder) => void removeFolder(route.section, folder)}
             />
           )}
 

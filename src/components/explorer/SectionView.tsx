@@ -1,10 +1,10 @@
 /**
- * The top of a library section (Videos or Music): its two views, the button
- * that adds a folder, and the folders already in it. A section with no
- * folders asks for one instead.
+ * The top of a library section (Videos or Music): its two views and the
+ * button that adds a folder. A section with no folders asks for one instead.
+ * A folder leaves the library from its tile's right-click menu on Home.
  */
-import { Film, FolderPlus, Music, X } from "lucide-react";
-import { folderLabels, type LibraryFolder, type Section } from "../../utils/library";
+import { Film, FolderPlus, Music } from "lucide-react";
+import type { Section } from "../../utils/library";
 import { libraryText } from "../../utils/libraryText";
 
 export type SectionTab = "folders" | "all" | "songs";
@@ -17,22 +17,15 @@ export const SECTION_TABS: Record<Section, readonly SectionTab[]> = {
 export function SectionHeader({
   section,
   tab,
-  folders,
   onTab,
   onAdd,
-  onOpen,
-  onRemove,
 }: {
   section: Section;
   tab: SectionTab;
-  folders: LibraryFolder[];
   onTab: (tab: SectionTab) => void;
   onAdd: () => void;
-  onOpen: (folder: LibraryFolder) => void;
-  onRemove: (folder: LibraryFolder) => void;
 }) {
   const t = libraryText();
-  const labels = folderLabels(folders);
   return (
     <header className="explorer-head">
       <div className="explorer-head__row">
@@ -56,24 +49,6 @@ export function SectionHeader({
           <span>{t.addFolder}</span>
         </button>
       </div>
-      <ul className="explorer-chips" aria-label={t.library}>
-        {folders.map((folder) => (
-          <li key={folder.path} className="explorer-chip" data-missing={folder.missing || undefined}>
-            <button
-              type="button"
-              className="explorer-chip__name"
-              disabled={folder.missing}
-              title={folder.missing ? `${folder.path}\n${t.missing}` : folder.path}
-              onClick={() => onOpen(folder)}
-            >
-              {labels.get(folder.path) ?? folder.name}
-            </button>
-            <button type="button" className="explorer-chip__remove" title={t.removeFolder(labels.get(folder.path) ?? folder.name)} aria-label={t.removeFolder(labels.get(folder.path) ?? folder.name)} onClick={() => onRemove(folder)}>
-              <X size={13} />
-            </button>
-          </li>
-        ))}
-      </ul>
     </header>
   );
 }
