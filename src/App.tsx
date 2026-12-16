@@ -45,7 +45,6 @@ import { GlassHud } from "./components/player/GlassHud";
 import { triggerVolumeFeedback } from "./utils/volumeFeedback";
 import { UpdateInfo } from "./components/modals/UpdateModal";
 import { useAppUpdater } from "./hooks/useAppUpdater";
-import { useHoldControlsWhilePaused } from "./hooks/useHoldControlsWhilePaused";
 import { getVisualizerConfig, saveVisualizerConfig, VisualizerMode } from "./components/player/AudioVisualizer";
 import { applyAccentColor } from "./theme/colors";
 import {
@@ -363,8 +362,7 @@ function App() {
   }, [hideControlsInUpperHalf, isFullscreen]);
 
   const shouldHideControlsInUpperHalf = hasMedia && hideControlsInUpperHalf && isCursorInUpperHalf;
-  const holdControls = useHoldControlsWhilePaused(hasMedia && mediaInfo?.paused === true);
-  const isChromeIdle = isIdle && !holdControls;
+  const isChromeIdle = isIdle;
   const isControlsVisible = hasMedia && !isChromeIdle && !shouldHideControlsInUpperHalf;
   const playerTheme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);
   const subtitleUpdateQueueRef = useRef<Promise<unknown>>(Promise.resolve());
