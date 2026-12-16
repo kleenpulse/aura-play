@@ -8,6 +8,8 @@
   "scripts": {
     "test": "bun test scripts/",
     "test:motion": "bun test scripts/follow-scroll.test.mjs scripts/motion-presets.test.mjs",
+    "perf": "bun scripts/perf/run.ts",
+    "perf:compare": "bun scripts/perf/compare.ts",
     "binaries": "bun scripts/fetch-binaries.ts",
     "dev": "vite",
     "build": "tsc && vite build",
