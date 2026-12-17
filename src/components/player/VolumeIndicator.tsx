@@ -2,17 +2,20 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "../../i18n/LanguageContext";
 import {
   VOLUME_FEEDBACK_EVENT,
+  getVolumeIndicatorCorner,
+  getVolumeIndicatorStyle,
   isVolumeIndicatorEnabled,
-  isVolumeOsdEnabled,
 } from "../../utils/volumeFeedback";
 import { useFeedbackLifetime } from "../../hooks/useFeedbackLifetime";
+import { VolumeBigNumber } from "./volume-indicator/VolumeBigNumber";
 import { VolumeOsdCard } from "./volume-indicator/VolumeOsdCard";
 import { VolumeRulerOverlay } from "./volume-indicator/VolumeRulerOverlay";
 
 export function VolumeIndicator() {
   const { dict } = useTranslation();
   const [feedback, setFeedback] = useState<{ volume: number; closing: boolean } | null>(null);
-  const [osd, setOsd] = useState(isVolumeOsdEnabled);
+  const [style, setStyle] = useState(getVolumeIndicatorStyle);
+  const [corner, setCorner] = useState(getVolumeIndicatorCorner);
 
   const { restart, cancel } = useFeedbackLifetime({
     holdMs: 900,
@@ -30,7 +33,8 @@ export function VolumeIndicator() {
     };
 
     const onSettingsChanged = () => {
-      setOsd(isVolumeOsdEnabled());
+      setStyle(getVolumeIndicatorStyle());
+      setCorner(getVolumeIndicatorCorner());
       if (!isVolumeIndicatorEnabled()) {
         cancel();
         setFeedback(null);
@@ -50,12 +54,10 @@ export function VolumeIndicator() {
 
   if (!feedback) return null;
 
-  const View = osd ? VolumeOsdCard : VolumeRulerOverlay;
-  return (
-    <View
-      volume={feedback.volume}
-      label={dict.controls.volume}
-      closing={feedback.closing}
-    />
-  );
+  const label = dict.controls.volume;
+  if (style === "number") {
+    return <VolumeBigNumber volume={feedback.volume} label={label} closing={feedback.closing} corner={corner} />;
+  }
+  const View = style === "card" ? VolumeOsdCard : VolumeRulerOverlay;
+  return <View volume={feedback.volume} label={label} closing={feedback.closing} />;
 }

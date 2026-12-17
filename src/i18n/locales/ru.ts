@@ -231,7 +231,26 @@ export const ru: TranslationDict = {
       // Настройки видео и аудио
       videoAudioSection: "Настройки видео и звука",
       volumeIndicatorTitle: "Индикатор громкости",
-      volumeIndicatorDesc: "Показывать шкалу на экране при изменении громкости клавишами или колесом мыши.",
+      volumeIndicatorDesc: "Показывать громкость на экране при её изменении клавишами или колесом мыши.",
+      volumeIndicatorStyleTitle: "Вид индикатора",
+      resetVolumeIndicatorStyle: "Сбросить вид индикатора",
+      VOLUME_INDICATOR_STYLE_LABELS: {
+        number: "Крупное число",
+        ruler: "Шкала",
+        card: "Карточка",
+      },
+      VOLUME_INDICATOR_STYLE_TIPS: {
+        number: "Крупный процент в верхнем углу, который пружинит при каждом шаге.",
+        ruler: "Шкала со стрелкой в нижней части кадра.",
+        card: "Небольшая карточка с полосой в левом верхнем углу.",
+      },
+      volumeIndicatorCornerTitle: "Угол",
+      volumeIndicatorCornerHint: "Где появляется крупное число.",
+      resetVolumeIndicatorCorner: "Сбросить угол",
+      VOLUME_INDICATOR_CORNER_LABELS: {
+        "top-left": "Слева сверху",
+        "top-right": "Справа сверху",
+      },
       // Блок 1: Лимитер
       audioLimiterTitle: "Лимитер пиков",
       audioLimiterDesc:

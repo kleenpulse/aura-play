@@ -227,6 +227,14 @@ export interface TranslationDict {
       videoAudioSection: string;
       volumeIndicatorTitle: string;
       volumeIndicatorDesc: string;
+      volumeIndicatorStyleTitle: string;
+      resetVolumeIndicatorStyle: string;
+      VOLUME_INDICATOR_STYLE_LABELS: Record<"number" | "ruler" | "card", string>;
+      VOLUME_INDICATOR_STYLE_TIPS: Record<"number" | "ruler" | "card", string>;
+      volumeIndicatorCornerTitle: string;
+      volumeIndicatorCornerHint: string;
+      resetVolumeIndicatorCorner: string;
+      VOLUME_INDICATOR_CORNER_LABELS: Record<"top-left" | "top-right", string>;
       // Блок 1: Лимитер
       audioLimiterTitle: string;
       audioLimiterDesc: string;

@@ -112,4 +112,6 @@ export const SPRINGS = {
   lens: { omega: 18, zeta: 0.55 },
   /** A lens closing. */
   lensClose: { omega: 22, zeta: 0.9 },
+  /** The big volume number after a kick: two or three bounces you can see. */
+  volumeKick: { omega: 18, zeta: 0.28 },
 } as const satisfies Record<string, SpringParams>;

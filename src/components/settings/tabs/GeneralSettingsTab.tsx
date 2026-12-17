@@ -19,7 +19,20 @@ import {
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { usePlayerState } from "../../../contexts/PlayerStateContext";
 import type { Locale } from "../../../i18n/types";
-import { isVolumeIndicatorEnabled, setVolumeIndicatorEnabled, isVolumeOsdEnabled, setVolumeOsdEnabled } from "../../../utils/volumeFeedback";
+import {
+  DEFAULT_VOLUME_INDICATOR_CORNER,
+  DEFAULT_VOLUME_INDICATOR_STYLE,
+  VOLUME_INDICATOR_CORNERS,
+  VOLUME_INDICATOR_STYLES,
+  getVolumeIndicatorCorner,
+  getVolumeIndicatorStyle,
+  isVolumeIndicatorEnabled,
+  setVolumeIndicatorCorner,
+  setVolumeIndicatorEnabled,
+  setVolumeIndicatorStyle,
+  type VolumeIndicatorCorner,
+  type VolumeIndicatorStyle,
+} from "../../../utils/volumeFeedback";
 
 /* ── Допустимые значения настроек видео/аудио ───────────────
    Держатся здесь, а не внутри разметки: и кнопки, и сравнение
@@ -104,7 +117,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
   }), [isRu]);
 
   // ── Состояние настроек оптимизации видео/аудио ──
-  const [volumeOsd, setVolumeOsdState] = useState(isVolumeOsdEnabled);
+  const [volumeIndicatorStyle, setVolumeIndicatorStyleState] = useState(getVolumeIndicatorStyle);
+  const [volumeIndicatorCorner, setVolumeIndicatorCornerState] = useState(getVolumeIndicatorCorner);
   const [audioLimiter, setAudioLimiter] = useState(true);
   const [audioSettingsPending, setAudioSettingsPending] = useState(true);
   const [volumeIndicatorEnabled, setVolumeIndicatorEnabledState] = useState(isVolumeIndicatorEnabled);
@@ -121,7 +135,8 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
     const handleSettingsChanged = () => {
       setTimelinePreviewEnabledState(isTimelinePreviewEnabled());
       setVolumeIndicatorEnabledState(isVolumeIndicatorEnabled());
-      setVolumeOsdState(isVolumeOsdEnabled());
+      setVolumeIndicatorStyleState(getVolumeIndicatorStyle());
+      setVolumeIndicatorCornerState(getVolumeIndicatorCorner());
     };
     window.addEventListener("l-mpv-settings-changed", handleSettingsChanged);
     return () => {
@@ -912,19 +927,43 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
               label={dict.settings.general.audioLatencyFixTitle}
               title={dict.settings.general.audioLatencyFixDesc}
             />
-            <div className="volume-indicator-options">
             <OptionToggleRow
               checked={volumeIndicatorEnabled}
               onChange={setVolumeIndicatorEnabled}
               label={dict.settings.general.volumeIndicatorTitle}
               title={dict.settings.general.volumeIndicatorDesc}
             />
-              <label className="volume-indicator-options__osd">
-                <input type="checkbox" className="ui-checkbox" checked={volumeOsd}
-                  disabled={!volumeIndicatorEnabled} onChange={e => setVolumeOsdEnabled(e.target.checked)} />
-                <span>OSD</span>
-              </label>
-            </div>
+
+            <OptionBlock
+              title={dict.settings.general.volumeIndicatorStyleTitle}
+              value={volumeIndicatorStyle}
+              disabled={!volumeIndicatorEnabled}
+              columns="repeat(3, minmax(0, 1fr))"
+              resetValue={DEFAULT_VOLUME_INDICATOR_STYLE}
+              resetTitle={dict.settings.general.resetVolumeIndicatorStyle}
+              onReset={() => setVolumeIndicatorStyle(DEFAULT_VOLUME_INDICATOR_STYLE)}
+              onSelect={(v) => setVolumeIndicatorStyle(v as VolumeIndicatorStyle)}
+              options={VOLUME_INDICATOR_STYLES.map((v) => ({
+                value: v,
+                label: dict.settings.general.VOLUME_INDICATOR_STYLE_LABELS[v],
+                title: dict.settings.general.VOLUME_INDICATOR_STYLE_TIPS[v],
+              }))}
+            />
+
+            <OptionBlock
+              title={dict.settings.general.volumeIndicatorCornerTitle}
+              value={volumeIndicatorCorner}
+              disabled={!volumeIndicatorEnabled || volumeIndicatorStyle !== "number"}
+              resetValue={DEFAULT_VOLUME_INDICATOR_CORNER}
+              resetTitle={dict.settings.general.resetVolumeIndicatorCorner}
+              onReset={() => setVolumeIndicatorCorner(DEFAULT_VOLUME_INDICATOR_CORNER)}
+              onSelect={(v) => setVolumeIndicatorCorner(v as VolumeIndicatorCorner)}
+              hint={dict.settings.general.volumeIndicatorCornerHint}
+              options={VOLUME_INDICATOR_CORNERS.map((v) => ({
+                value: v,
+                label: dict.settings.general.VOLUME_INDICATOR_CORNER_LABELS[v],
+              }))}
+            />
           </OptionCard>
 
           {/* 4.3 Устранение артефактов (дебандинг) */}
