@@ -1,8 +1,9 @@
 // Now Playing's pure parts: song names read from file names, the shape as
 // bars, the queue's next songs, steady art colours, and both languages.
 import { describe, expect, mock, test } from "bun:test";
+import { stubInvoke } from "./tauri-stub";
 
-mock.module("@tauri-apps/api/core", () => ({ invoke: async () => undefined }));
+stubInvoke(async () => undefined);
 mock.module("../src/i18n", () => ({ getEffectiveLocale: () => "en" }));
 
 const { cleanSongFileName, songName } = await import("../src/utils/songName");

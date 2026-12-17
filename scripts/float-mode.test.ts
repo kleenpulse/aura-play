@@ -1,16 +1,15 @@
 // Float mode's store: what it asks of Rust, what it believes afterwards, and
 // the attribute the styles follow.
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { stubInvoke } from "./tauri-stub";
 
 const calls: { command: string; args: unknown }[] = [];
 let answer: (command: string, args: { active?: boolean }) => unknown = (_command, args) => args.active;
 
-mock.module("@tauri-apps/api/core", () => ({
-  invoke: async (command: string, args: { active?: boolean }) => {
-    calls.push({ command, args });
-    return answer(command, args);
-  },
-}));
+stubInvoke(async (command: string, args: { active?: boolean }) => {
+  calls.push({ command, args });
+  return answer(command, args);
+});
 mock.module("../src/i18n", () => ({ getEffectiveLocale: () => "en" }));
 
 const attributes = new Set<string>();
