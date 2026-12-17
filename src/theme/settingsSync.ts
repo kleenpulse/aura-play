@@ -14,7 +14,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { adoptOledDefault } from "./oledDefault";
 import { applyAnimationsFlagToDom } from "../utils/animationUtils";
 import { reportDiagnostic } from "../utils/appLogger";
-import { isVolumeIndicatorEnabled, setVolumeIndicatorEnabled, isVolumeOsdEnabled, setVolumeOsdEnabled } from "../utils/volumeFeedback";
+import {
+  getVolumeIndicatorCorner,
+  getVolumeIndicatorStyle,
+  isVolumeIndicatorEnabled,
+  parseVolumeIndicatorCorner,
+  parseVolumeIndicatorStyle,
+  setVolumeIndicatorCorner,
+  setVolumeIndicatorEnabled,
+  setVolumeIndicatorStyle,
+} from "../utils/volumeFeedback";
 import {
   getSavedPlayerTheme,
   savePlayerTheme,
@@ -134,6 +143,8 @@ export interface UiSettings {
   explorer_playable_only?: boolean;
   navigation_panel_pin?: { top: number; height: number } | null;
   volume_indicator_osd?: boolean;
+  volume_indicator_style?: string;
+  volume_indicator_corner?: string;
   favorite_upscale_model?: string;
   playlist_width?: number;
   custom_colors?: string[];
@@ -307,7 +318,10 @@ export function collectCurrentUiSettings(): UiSettings {
     timeline_preview_enabled: isTimelinePreviewEnabled(),
     explorer_playable_only: savedExplorerFilter(),
     navigation_panel_pin: readNavigationPin(),
-    volume_indicator_osd: isVolumeOsdEnabled(),
+    // Kept for builds from before the style setting, which read only this switch.
+    volume_indicator_osd: getVolumeIndicatorStyle() === "card",
+    volume_indicator_style: getVolumeIndicatorStyle(),
+    volume_indicator_corner: getVolumeIndicatorCorner(),
     favorite_upscale_model: getFavoriteModel(),
     playlist_width: playlistWidth,
     custom_colors: getCustomColors(),
@@ -494,12 +508,23 @@ function applyUiSettingsSnapshot(ui: UiSettings): boolean {
     window.dispatchEvent(new Event(NAVIGATION_PIN_EVENT));
     restored = true;
   }
-  if (typeof ui.volume_indicator_osd === "boolean") {
-    setVolumeOsdEnabled(ui.volume_indicator_osd);
+  const volumeIndicatorStyle = parseVolumeIndicatorStyle(ui.volume_indicator_style);
+  if (volumeIndicatorStyle) {
+    setVolumeIndicatorStyle(volumeIndicatorStyle);
+    if (typeof ui.volume_indicator_enabled === "boolean") {
+      setVolumeIndicatorEnabled(ui.volume_indicator_enabled);
+    }
+    restored = true;
+  } else if (ui.volume_indicator_enabled === true) {
+    // A file from before the style setting: keep the look that was switched on.
+    // An "off" in such a file is the old default, so the new default applies.
+    setVolumeIndicatorStyle(ui.volume_indicator_osd === true ? "card" : "ruler");
+    setVolumeIndicatorEnabled(true);
     restored = true;
   }
-  if (typeof ui.volume_indicator_enabled === "boolean") {
-    setVolumeIndicatorEnabled(ui.volume_indicator_enabled);
+  const volumeIndicatorCorner = parseVolumeIndicatorCorner(ui.volume_indicator_corner);
+  if (volumeIndicatorCorner) {
+    setVolumeIndicatorCorner(volumeIndicatorCorner);
     restored = true;
   }
   if (typeof ui.playlist_width === "number" && ui.playlist_width >= 360) {

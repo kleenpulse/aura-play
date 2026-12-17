@@ -253,6 +253,75 @@ html.no-animations .volume-feedback__mark {
 
 html.no-animations .volume-feedback-osd { transition: none; animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .volume-feedback-osd { transition: none; animation: none !important; } }
-.volume-indicator-options { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.volume-indicator-options__osd { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-secondary); cursor: pointer; }
-.volume-indicator-options__osd:has(:disabled) { opacity: .45; cursor: default; }
+
+/* ─── The volume as one big number in a top corner ─────────────────────── */
+.volume-number {
+  position: fixed;
+  top: calc(var(--titlebar-height, 30px) + 18px);
+  z-index: var(--z-float);
+  pointer-events: none;
+  user-select: none;
+  animation: volume-feedback-appear 120ms ease-out;
+  transition: opacity var(--t-feedback-exit) var(--ease-accelerate);
+}
+
+.volume-number--top-right {
+  right: 32px;
+}
+
+.volume-number--top-left {
+  left: 32px;
+}
+
+.volume-number--closing {
+  opacity: 0;
+}
+
+/* The spring in VolumeBigNumber.tsx sets this element's transform and, above 100%, its colour. */
+.volume-number__body {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: clamp(32px, 5vw, 72px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+  /* A 1 is drawn as a bar (see numberText), and bars set tight run together. */
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  color: #ffffff;
+  /* A dark edge behind the fill keeps a white number readable over a white picture. */
+  -webkit-text-stroke: 0.026em rgba(0, 0, 0, 0.38);
+  paint-order: stroke fill;
+  will-change: transform;
+}
+
+.volume-number--top-right .volume-number__body {
+  transform-origin: right center;
+}
+
+.volume-number--top-left .volume-number__body {
+  transform-origin: left center;
+}
+
+.volume-number--muted .volume-number__body {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.volume-number__unit {
+  font-size: 0.42em;
+  font-weight: 700;
+  letter-spacing: 0;
+  opacity: 0.78;
+}
+
+html.no-animations .volume-number {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .volume-number {
+    animation: none;
+    transition: none;
+  }
+}

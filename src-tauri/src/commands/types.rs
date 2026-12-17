@@ -79,6 +79,10 @@ pub struct UiSettings {
     pub navigation_panel_pin: Option<serde_json::Value>,
     #[serde(default)]
     pub volume_indicator_osd: Option<bool>,
+    #[serde(default)]
+    pub volume_indicator_style: Option<String>,
+    #[serde(default)]
+    pub volume_indicator_corner: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub favorite_upscale_model: Option<String>,
     #[serde(default)]

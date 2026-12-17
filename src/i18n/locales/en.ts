@@ -228,7 +228,26 @@ export const en: TranslationDict = {
       // Video & Audio Settings
       videoAudioSection: "Video & Audio Settings",
       volumeIndicatorTitle: "Volume indicator",
-      volumeIndicatorDesc: "Show an on-screen scale when changing volume with keyboard shortcuts or the mouse wheel.",
+      volumeIndicatorDesc: "Show the volume on screen when you change it with keyboard shortcuts or the mouse wheel.",
+      volumeIndicatorStyleTitle: "Indicator style",
+      resetVolumeIndicatorStyle: "Reset indicator style",
+      VOLUME_INDICATOR_STYLE_LABELS: {
+        number: "Big number",
+        ruler: "Ruler",
+        card: "Card",
+      },
+      VOLUME_INDICATOR_STYLE_TIPS: {
+        number: "A big percentage in a top corner that bounces with every step.",
+        ruler: "A scale with a needle over the lower part of the picture.",
+        card: "A small card with a bar in the top left corner.",
+      },
+      volumeIndicatorCornerTitle: "Corner",
+      volumeIndicatorCornerHint: "Where the big number appears.",
+      resetVolumeIndicatorCorner: "Reset corner",
+      VOLUME_INDICATOR_CORNER_LABELS: {
+        "top-left": "Top left",
+        "top-right": "Top right",
+      },
       // Block 1: Limiter
       audioLimiterTitle: "Peak Limiter",
       audioLimiterDesc:
