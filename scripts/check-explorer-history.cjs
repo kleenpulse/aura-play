@@ -41,10 +41,10 @@ const panelEffect=(callback,deps)=>{
   const i=panelCursor++,old=panelHooks[i];
   if(!old||deps.some((value,j)=>!Object.is(value,old.deps[j]))){panelHooks[i]={deps,cleanup:old?.cleanup};panelEffects.push(()=>{panelHooks[i].cleanup?.();panelHooks[i].cleanup=callback();});}
 };
-const runPanelEffects = new Function('useRef','useEffect','active','panelActive','back','forward','canGoBack','canGoForward','onSearch','onRequestActivate','setOpenError','bindExplorerHistoryMouse','window',effectsCode);
-function renderPanel(active,panelActive){
+const runPanelEffects = new Function('useRef','useEffect','active','panelActive','isPresent','back','forward','canGoBack','canGoForward','onSearch','onRequestActivate','setOpenError','bindExplorerHistoryMouse','window',effectsCode);
+function renderPanel(active,panelActive,isPresent=true){
   panelCursor=0;
-  runPanelEffects(panelRef,panelEffect,active,panelActive,()=>panelCalls.push('back'),()=>panelCalls.push('forward'),true,true,
+  runPanelEffects(panelRef,panelEffect,active,panelActive,isPresent,()=>panelCalls.push('back'),()=>panelCalls.push('forward'),true,true,
     value=>panelCalls.push(`search:${value}`),()=>panelCalls.push('activate'),()=>{},bindExplorerHistoryMouse,target);
   const pending=panelEffects;panelEffects=[];pending.forEach(effect=>effect());
 }
@@ -56,6 +56,7 @@ mouse('mousedown',4);assert.deepEqual(panelCalls.slice(-2),['search:','forward']
 renderPanel(false,true);mouse('mousedown',3);const callsBeforeClose=panelCalls.length;
 renderPanel(false,false);assert.equal(listeners.size,0,'Closing common panel unbinds auxiliary capture');
 renderPanel(true,true);assert.equal(panelCalls.length,callsBeforeClose,'Reopening must not replay the closed panel pending direction');
+assert.equal(listeners.size,3);renderPanel(true,true,false);assert.equal(listeners.size,0,'A panel that is leaving unbinds auxiliary capture');
 panelHooks.forEach(hook=>hook?.cleanup?.());assert.equal(listeners.size,0);
 
 function fixture() {

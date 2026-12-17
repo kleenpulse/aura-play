@@ -23,10 +23,12 @@ const previewSettings = load('src/utils/timelinePreviewPreference.ts', {}, {
   localStorage: { getItem: () => previewPreference, setItem: (_, value) => { previewPreference = value; } },
   window: { dispatchEvent: () => { preferenceEvents++; } },
 });
+assert.equal(previewSettings.isTimelinePreviewEnabled(), false, 'the preview is off until it is switched on');
+previewSettings.setTimelinePreviewEnabled(true);
 assert.equal(previewSettings.isTimelinePreviewEnabled(), true);
+assert.equal(preferenceEvents, 1);
 previewSettings.setTimelinePreviewEnabled(false);
 assert.equal(previewSettings.isTimelinePreviewEnabled(), false);
-assert.equal(preferenceEvents, 1);
 previewSettings.setTimelinePreviewEnabled(true);
 assert.equal(previewSettings.isTimelinePreviewEnabled(), true);
 

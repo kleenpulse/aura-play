@@ -64,8 +64,18 @@ const React = {
   createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
 };
 React.default = React;
+// The tab is found by name and by command, not by position, so a new control cannot shift the check.
+const tabFile = 'src/components/settings/tabs/SystemSettingsTab.tsx';
+const tabSource = fs.readFileSync(tabFile, 'utf8');
+function stateIndex(name) {
+  const at = tabSource.indexOf(`const [${name},`);
+  assert(at >= 0, `SystemSettingsTab keeps the ${name} state`);
+  return (tabSource.slice(0, at).match(/\buseState[<(]/g) ?? []).length;
+}
+const REGISTERED = stateIndex('isContextMenuRegistered');
+assert.equal(stateIndex('diag'), 0);
 const dict = { settings: { integrationFields: {}, systemFields: { diagError: String } } };
-const component = loadModule('src/components/settings/tabs/SystemSettingsTab.tsx', name => {
+const component = loadModule(tabFile, name => {
   if (name === 'react') return React;
   if (name === '@tauri-apps/api/core') return { invoke };
   if (name.endsWith('/systemDiagnostics')) return diagnostics;
@@ -84,6 +94,11 @@ function buttons(tree) {
   if (Array.isArray(tree)) return tree.flatMap(buttons);
   return [...(tree.type === 'button' ? [tree] : []), ...buttons(tree.props?.children)];
 }
+function buttonInvoking(tree, command) {
+  const found = buttons(tree).filter(button => new RegExp(`["']${command}["']`).test(String(button.props.onClick)));
+  assert.equal(found.length, 1, `Exactly one button invokes ${command}`);
+  return found[0];
+}
 function findRefresh(tree) {
   if (!tree || typeof tree !== 'object') return undefined;
   if (Array.isArray(tree)) return tree.map(findRefresh).find(Boolean);
@@ -91,32 +106,31 @@ function findRefresh(tree) {
 }
 (async () => {
   const first = mount(); await flush();
-  assert.equal(states[6], false);
-  // The fourth action button registers the Explorer context menu.
-  await buttons(first.tree)[3].props.onClick(); await flush();
-  assert.equal(states[6], true);
+  assert.equal(states[REGISTERED], false);
+  await buttonInvoking(first.tree, 'register_explorer_context_menu').props.onClick(); await flush();
+  assert.equal(states[REGISTERED], true);
   finishInitialDiagnostics(); await flush();
   assert.equal(states[0].context_menu_registered, true, 'Late expensive diagnostics must keep newer shell status in report state');
   assert.equal(diagnostics.getCachedSystemDiagnostics().context_menu_registered, true);
   first.unmount();
   const reopened = mount(); await flush();
-  assert.equal(states[6], true, 'Registration must survive reopening settings');
+  assert.equal(states[REGISTERED], true, 'Registration must survive reopening settings');
   assert.equal(calls.filter(command => command === 'get_system_diagnostics').length, 1, 'Reuse expensive diagnostics');
-  await buttons(reopened.tree)[4].props.onClick(); await flush();
-  assert.equal(states[6], false);
+  await buttonInvoking(reopened.tree, 'unregister_explorer_context_menu').props.onClick(); await flush();
+  assert.equal(states[REGISTERED], false);
   assert.equal(diagnostics.getCachedSystemDiagnostics().context_menu_registered, false);
   assert.equal(states[0].context_menu_registered, false, 'Unregister updates current diagnostics state too');
   registered = true;
   const refresh = findRefresh(reopened.tree);
   assert.equal(typeof refresh, 'function', 'Find diagnostics refresh through layout wrappers');
   refresh(); await flush();
-  assert.equal(states[6], true, 'Manual refresh checks external shell changes');
+  assert.equal(states[REGISTERED], true, 'Manual refresh checks external shell changes');
   assert.equal(states[0].context_menu_registered, true);
   assert.equal(diagnostics.getCachedSystemDiagnostics().context_menu_registered, true);
   reopened.unmount();
   registered = false; // Shell status can also change outside this window.
   mount(); await flush();
-  assert.equal(states[6], false, 'Reopening must refresh cheap shell status');
+  assert.equal(states[REGISTERED], false, 'Reopening must refresh cheap shell status');
   assert.equal(diagnostics.getCachedSystemDiagnostics().context_menu_registered, false);
   deferNextStatus = true;
   const oldStatus = diagnostics.loadContextMenuStatus();
