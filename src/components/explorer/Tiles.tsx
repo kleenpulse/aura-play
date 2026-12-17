@@ -68,7 +68,7 @@ export function Picture({
   );
 }
 
-function Mosaic({ samples, visible }: { samples: string[]; visible: boolean }) {
+function Mosaic({ samples, visible, small }: { samples: string[]; visible: boolean; small: boolean }) {
   if (!samples.length) {
     return (
       <span className="explorer-mosaic explorer-mosaic--empty">
@@ -81,7 +81,7 @@ function Mosaic({ samples, visible }: { samples: string[]; visible: boolean }) {
   return (
     <span className={`explorer-mosaic explorer-mosaic--${shown.length}`}>
       {shown.map((path) => (
-        <Picture key={path} path={path} kind={kind} visible={visible} width={shown.length === 1 ? 320 : 160} />
+        <Picture key={path} path={path} kind={kind} visible={visible} width={shown.length === 1 && !small ? 320 : 160} />
       ))}
     </span>
   );
@@ -93,12 +93,14 @@ export const FolderTile = memo(function FolderTile({
   handlers,
   watched,
   badge,
+  layout = "grid",
 }: {
   entry: LibraryEntry;
   index?: number;
   handlers: TileHandlers;
   watched?: number;
   badge?: ReactNode;
+  layout?: "grid" | "list";
 }) {
   const t = libraryText();
   const [ref, visible] = useInView<HTMLButtonElement>();
@@ -116,7 +118,7 @@ export const FolderTile = memo(function FolderTile({
     <button
       ref={ref}
       type="button"
-      className="explorer-tile explorer-tile--folder"
+      className={`explorer-tile explorer-tile--folder explorer-tile--${layout}`}
       data-tile-index={index}
       onClick={(event) => handlers.onActivate(entry, event)}
       onContextMenu={(event) => {
@@ -124,7 +126,7 @@ export const FolderTile = memo(function FolderTile({
         handlers.onMenu(entry, event.clientX, event.clientY);
       }}
     >
-      <Mosaic samples={summary?.samples ?? []} visible={visible} />
+      <Mosaic samples={summary?.samples ?? []} visible={visible} small={layout === "list"} />
       {badge}
       <span className="explorer-tile__name">{entry.name}</span>
       <span className="explorer-tile__sub">

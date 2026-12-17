@@ -512,7 +512,7 @@ export function ExplorerHome({
           {showAsk && route.kind === "section" && <AskForFolder sections={[route.section]} onAdd={(to) => void addFolder(to)} />}
 
           {listsFiles && !showAsk && (
-            <EntryGroups
+            <EntryTiles
               entries={entries}
               media={media}
               layout={layout}
@@ -610,8 +610,8 @@ export function ExplorerHome({
   );
 }
 
-/** A page's folders as one group of tiles, its films and songs as another. */
-function EntryGroups({
+/** A page's folders, then its films and songs, as one run of tiles in the chosen view. */
+function EntryTiles({
   entries,
   media,
   layout,
@@ -636,35 +636,26 @@ function EntryGroups({
   empty: string | null;
 }) {
   const folders = entries.filter((entry) => entry.kind === "directory");
+  if (!folders.length && !media.length) return empty ? <p className="explorer-note">{empty}</p> : null;
   return (
-    <>
-      {folders.length > 0 && (
-        <div className="explorer-grid explorer-grid--folders" data-tile-group="folders">
-          {folders.map((entry, index) => (
-            <FolderTile key={entry.path} entry={entry} index={index} handlers={handlers} />
-          ))}
-        </div>
-      )}
-      {media.length > 0 ? (
-        <div className={layout === "list" ? "explorer-list" : "explorer-grid"} data-tile-group="media">
-          {media.map((entry, index) => (
-            <MediaTile
-              key={entry.path}
-              entry={entry}
-              index={index}
-              handlers={handlers}
-              layout={layout}
-              percent={progress[entry.path]?.progress_percent ?? 0}
-              current={pathKey(entry.path) === currentKey}
-              playing={isPlaying}
-              isNew={lastSeen > 0 && entry.modified > lastSeen}
-              selected={selection.includes(entry.path)}
-            />
-          ))}
-        </div>
-      ) : (
-        !entries.length && empty && <p className="explorer-note">{empty}</p>
-      )}
-    </>
+    <div className={layout === "list" ? "explorer-list" : "explorer-grid"} data-tile-group="entries">
+      {folders.map((entry, index) => (
+        <FolderTile key={entry.path} entry={entry} index={index} handlers={handlers} layout={layout} />
+      ))}
+      {media.map((entry, index) => (
+        <MediaTile
+          key={entry.path}
+          entry={entry}
+          index={folders.length + index}
+          handlers={handlers}
+          layout={layout}
+          percent={progress[entry.path]?.progress_percent ?? 0}
+          current={pathKey(entry.path) === currentKey}
+          playing={isPlaying}
+          isNew={lastSeen > 0 && entry.modified > lastSeen}
+          selected={selection.includes(entry.path)}
+        />
+      ))}
+    </div>
   );
 }

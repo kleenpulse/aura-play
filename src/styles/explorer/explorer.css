@@ -527,11 +527,6 @@ html[data-explorer="open"] .titlebar::before {
   gap: 24px 16px;
 }
 
-.explorer-grid--folders {
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  margin-bottom: 30px;
-}
-
 .explorer-tile {
   display: flex;
   flex-direction: column;
@@ -738,7 +733,8 @@ html[data-explorer="open"] .titlebar::before {
   background: var(--surface-tone-0);
 }
 
-.explorer-tile--list .explorer-tile__frame {
+.explorer-tile--list .explorer-tile__frame,
+.explorer-tile--list .explorer-mosaic {
   margin: 0;
   border-radius: var(--radius-sm);
 }
