@@ -1,8 +1,9 @@
 // The mini player's geometry: where the card sits, where mpv draws the
 // picture, and the hole cut in the library so the picture shows through.
 import { describe, expect, mock, test } from "bun:test";
+import { stubInvoke } from "./tauri-stub";
 
-mock.module("@tauri-apps/api/core", () => ({ invoke: async () => undefined }));
+stubInvoke(async () => undefined);
 mock.module("../src/i18n", () => ({ getEffectiveLocale: () => "en" }));
 
 const { CARD_WIDTH, INSET, cardBox, holePath, keepInside, nearestCorner, pictureHeight, videoMargins } = await import("../src/utils/miniPlayer");

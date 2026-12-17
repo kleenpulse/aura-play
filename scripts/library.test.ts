@@ -1,8 +1,9 @@
 // The Explorer's pure helpers: paths as steps, formatting, batching, and the
 // two interface languages carrying the same wording keys.
 import { describe, expect, mock, test } from "bun:test";
+import { stubInvoke } from "./tauri-stub";
 
-mock.module("@tauri-apps/api/core", () => ({ invoke: async () => ({}) }));
+stubInvoke(async () => ({}));
 mock.module("../src/i18n", () => ({ getEffectiveLocale: () => "en" }));
 
 const { baseName, bytes, folderLabels, clock, createBatcher, isAudioPath, isResumable, mergeEntries, parentOf, pathKey, rootOf, stem, stepsBelow, tileKey } = await import(
