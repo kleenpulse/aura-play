@@ -23,24 +23,31 @@ vm.runInNewContext(compiled, {
 const { BUILT_IN_PRESETS, applySettingsPreset } = exportsObject;
 const paletteSource = fs.readFileSync(path.join(root, 'src/theme/palettes.ts'), 'utf8');
 (async () => {
-  assert.equal(BUILT_IN_PRESETS.length, 7);
-  assert.equal(new Set(BUILT_IN_PRESETS.map(p => p.id)).size, 7);
-  for (const id of ['builtin_classic', 'builtin_cyberpunk', 'builtin_cinema', 'builtin_minimal']) {
+  const ids = [
+    'builtin_classic_lmpv', 'builtin_crystal_glass', 'builtin_night_cinema', 'builtin_pure_minimal', 'builtin_neon_tokyo',
+    'builtin_prismatic_aurora', 'builtin_amethyst_velvet', 'builtin_obsidian_telemetry', 'builtin_espresso_lounge', 'builtin_solar_sunset',
+  ];
+  assert.equal(BUILT_IN_PRESETS.length, ids.length);
+  assert.equal(new Set(BUILT_IN_PRESETS.map(p => p.id)).size, ids.length);
+  // The active preset is remembered by id, so a renamed id loses the highlight on the card.
+  for (const id of ids) {
     assert.ok(BUILT_IN_PRESETS.some(p => p.id === id), `Preserve saved references to ${id}`);
   }
   const classicPresets = BUILT_IN_PRESETS.filter(p => p.data.playerInterfaceTheme !== 'glass');
   const glassPresets = BUILT_IN_PRESETS.filter(p => p.data.playerInterfaceTheme === 'glass');
-  assert.equal(classicPresets.length, 5);
+  assert.equal(classicPresets.length, 8);
   assert.equal(glassPresets.length, 2);
   assert.equal(new Set(classicPresets.map(p => p.data.controlBarStyle)).size, 3);
-  assert.equal(new Set(classicPresets.map(p => p.data.playerTheme)).size, 5);
-  // Apply in both directions, starting with a previously enabled heatmap.
+  assert.equal(new Set(classicPresets.map(p => p.data.playerTheme)).size, 6);
+  // Apply in both directions, starting with a heatmap no preset uses.
   for (const preset of [...BUILT_IN_PRESETS, ...[...BUILT_IN_PRESETS].reverse()]) {
     calls.clear();
-    calls.set('saveHeatmapConfig', [{ ...heatmapDefaults, enabled: true }]);
+    calls.set('saveHeatmapConfig', [{ ...heatmapDefaults, enabled: true, height: -1 }]);
     await applySettingsPreset(preset);
     const data = preset.data;
-    assert.equal(calls.get('saveHeatmapConfig')[0].enabled, false, `${preset.id}: disable an existing heatmap`);
+    // Each preset carries its own heatmap, on or off, and applying it must replace the one in use.
+    assert.ok(data.heatmap, `${preset.id}: explicit heatmap`);
+    assert.deepEqual(calls.get('saveHeatmapConfig')[0], data.heatmap, `${preset.id}: apply its own heatmap`);
     const isGlass = data.playerInterfaceTheme === 'glass';
     const expectedCalls = isGlass
       ? [['applyAccentColor', data.accentColor], ['saveControlBarStyle', data.liquidGlassStyle], ['saveUiFont', data.uiFont], ['saveUiOpacity', data.uiOpacity]]
@@ -49,11 +56,11 @@ const paletteSource = fs.readFileSync(path.join(root, 'src/theme/palettes.ts'), 
       assert.ok(value !== undefined, `${preset.id}: explicit ${method}`);
       assert.equal(calls.get(method)?.[0], value, `${preset.id}: apply ${method}`);
     }
+    // Any hex works as an accent: three classic presets use ones outside the palette.
+    assert.match(data.accentColor, /^#[0-9a-f]{6}$/i, `${preset.id}: valid hex accent`);
     if (!isGlass) {
       assert.ok(paletteSource.includes(`id:"${data.playerTheme}"`), 'Use a current player theme');
-      assert.ok(paletteSource.includes(`"${data.accentColor}"`), 'Use a current accent');
     } else {
-      assert.match(data.accentColor, /^#[0-9a-f]{6}$/i, `${preset.id}: valid hex accent`);
       assert.ok(data.liquidGlassTint === 'transparent' || paletteSource.includes(`id:"${data.liquidGlassTint}"`), `${preset.id}: valid liquidGlassTint`);
     }
     for (const locale of ['ru', 'en']) {
@@ -61,5 +68,5 @@ const paletteSource = fs.readFileSync(path.join(root, 'src/theme/palettes.ts'), 
       assert.ok(text.includes(`${preset.id}: {`), `${preset.id}: ${locale} translation`);
     }
   }
-  console.log('PASS: five distinct built-in classic styles + two Liquid Glass built-in presets, RU/EN labels, preserved IDs, and heatmap disabled.');
+  console.log('PASS: eight built-in classic styles + two Liquid Glass built-in presets, RU/EN labels, preserved IDs, and the heatmap of each preset applied.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -76,16 +76,20 @@ function hookFixture() {
 
   // Real saved-list Escape effect clears its search; the parent's guard leaves it open.
   const panelSource = fs.readFileSync('src/components/player/SavedPlaylistPanel.tsx', 'utf8');
-  const escapeMarker = panelSource.indexOf('if (!editor && !confirmDelete && !menu && !query)');
+  const escapeDeps = '}, [editor, confirmDelete, isPresent, menu, query]);';
+  const escapeMarker = panelSource.indexOf('if (!isPresent || (!editor && !confirmDelete && !menu && !query)) return;');
+  assert(escapeMarker >= 0, 'Saved-list Escape effect keeps its guard');
   const escapeStart = panelSource.lastIndexOf('useEffect(() => {', escapeMarker);
-  const escapeEnd = panelSource.indexOf('}, [editor, confirmDelete, menu, query]);', escapeStart) + '}, [editor, confirmDelete, menu, query]);'.length;
-  const escapeCode = ts.transpileModule(panelSource.slice(escapeStart, escapeEnd), {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
+  const escapeDepsAt = panelSource.indexOf(escapeDeps, escapeStart);
+  assert(escapeDepsAt >= 0, 'Saved-list Escape effect keeps its dependencies');
+  const escapeCode = ts.transpileModule(panelSource.slice(escapeStart, escapeDepsAt + escapeDeps.length), {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText;
   let listener, clearQuery = false, cancelledEditor = false;
-  const runEscape = editor => new Function('useEffect', 'window', 'editor', 'confirmDelete', 'menu', 'query', 'setEditor', 'setConfirmDelete', 'setMenu', 'setQuery', 'document', escapeCode)(
-    callback => callback(), {addEventListener: (_name, callback) => {listener = callback;}, removeEventListener() {}}, editor, false, false, 'query',
+  const runEscape = (editor, isPresent = true) => new Function('useEffect', 'window', 'editor', 'confirmDelete', 'menu', 'query', 'isPresent', 'setEditor', 'setConfirmDelete', 'setMenu', 'setQuery', 'document', escapeCode)(
+    callback => callback(), {addEventListener: (_name, callback) => {listener = callback;}, removeEventListener() {}}, editor, false, false, 'query', isPresent,
     () => {cancelledEditor = true;}, () => {}, () => {}, value => {clearQuery = value === '';}, {querySelector: () => null},
   );
   const event = {key: 'Escape', preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}};
+  runEscape(null, false); assert.equal(listener, undefined, 'A panel that is leaving does not take Escape');
   runEscape(null); listener(event); assert(clearQuery, 'First Escape clears saved-list search');
   runEscape({kind: 'create'}); listener(event); assert(cancelledEditor, 'Editor receives Escape before panel closes');
 
