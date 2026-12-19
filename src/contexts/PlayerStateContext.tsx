@@ -8,6 +8,7 @@ import { playbackPollDelay } from "../utils/playbackPolling";
 import { elasticOnPoll } from "../utils/elasticTime";
 import { ghostsOnPoll } from "../utils/ghosts";
 import { cutsOnPoll } from "../utils/cuts";
+import { livingSubsOnPoll } from "../utils/livingSubs";
 import { settleHudForIdle } from "../utils/hudIdle";
 
 export interface PlaylistItem {
@@ -536,6 +537,7 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
       try {
         const dynState = await invoke<PlaybackState>("get_playback_state");
         if (isCancelled) return;
+        livingSubsOnPoll(dynState);
         elasticOnPoll(dynState);
         ghostsOnPoll(dynState);
         cutsOnPoll(dynState);

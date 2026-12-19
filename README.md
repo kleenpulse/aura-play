@@ -68,8 +68,9 @@ When nothing is playing, Aura play opens on a library instead of an empty screen
 - **Elastic time** (`E`). Plays quiet stretches faster and drops back to your own speed just before sound returns. Right-click the button to set the top speed (1.5×, 2×, 2.5× or 3×). The tooltip shows how much time this saves on the current file.
 - **Ghosts** (`G`). Remembers where a film was paused, rewound or skipped, and shows those moments as marks above the timeline the next time you watch it. You can save a viewing as a small file and send it to someone else, and it will line up with their copy of the film. Ghosts is off until you switch it on, with `G` or in its panel (right-click the picture, then **Ghosts**), and nothing leaves your computer unless you save a file.
 - **Cut files.** A cut is a short list of instructions for one film: which parts to skip, what order to play them in, and notes that appear at set moments. It contains none of the film itself, so you can share it safely and others can play it on their own copy. Press `X` to mark the start and then the end of a skip.
+- **Living subtitles** (`Shift+V`). The captions follow the sound. A whispered line is drawn smaller and a shouted one larger. A sound caption such as `[door slams]` appears on the side the sound comes from. When the subtitle track names its speakers, each one gets one of six colours. It works with text subtitle tracks. Tracks that place their own lines, such as signs and karaoke, and picture-based subtitles are shown as usual. It is off until you switch it on, with `Shift+V` or under **Subtitles** in the right-click menu.
 
-Elastic time, Ghosts and Cut files all work offline. Ghosts and Cut files recognise a film by its content, not its file name. When a shared file is opened on a different copy of the film, it is lined up by comparing the audio of the two copies. If the copies don't match, the file is refused.
+Elastic time, Ghosts, Cut files and Living subtitles all work offline. Ghosts and Cut files recognise a film by its content, not its file name. When a shared file is opened on a different copy of the film, it is lined up by comparing the audio of the two copies. If the copies don't match, the file is refused.
 
 ## What comes from L-MPV
 
@@ -108,6 +109,7 @@ You can change every shortcut in **Settings → Hotkeys**.
 | **Elastic time** | `E` |
 | **Ghosts on / off** | `G` |
 | **Mark a skip (Cut files)** | `X` |
+| **Living subtitles** | `Shift+V` |
 | **Mini player** | `H` |
 | **Float** | `J` |
 

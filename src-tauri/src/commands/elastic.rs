@@ -117,7 +117,7 @@ impl EnvelopeAccumulator {
 }
 
 /// Finds the file and the FFmpeg stream index behind the selected audio track.
-fn resolve_source(mpv: &MpvManager, path: &str, aid: i64) -> Result<(PathBuf, i64), String> {
+pub(super) fn resolve_source(mpv: &MpvManager, path: &str, aid: i64) -> Result<(PathBuf, i64), String> {
     let playing = mpv.get_property_string("path").unwrap_or_default();
     if !same_path(&playing, path) {
         return Err("TaskCancelled".into());

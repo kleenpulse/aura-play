@@ -28,6 +28,7 @@ export const DEFAULT_HOTKEYS: Record<string, string[]> = {
   cycleSubTrack: ["KeyV", "MouseLeft"],
   toggleSubMenu: ["MouseRight"],
   searchSubtitles: ["Ctrl+KeyF"],
+  toggleLivingSubs: ["Shift+KeyV"],
   playlistPrev: ["PageUp"],
   playlistNext: ["PageDown"],
   skipOpening: [],
@@ -87,6 +88,7 @@ export const HOTKEY_ACTIONS: HotkeyAction[] = [
   { id: "cycleSubTrack", label: "Смена субтитров", defaultKeys: DEFAULT_HOTKEYS["cycleSubTrack"], category: "subtitles" },
   { id: "toggleSubMenu", label: "Меню субтитров", defaultKeys: DEFAULT_HOTKEYS["toggleSubMenu"], category: "subtitles" },
   { id: "searchSubtitles", label: "Поиск по субтитрам", defaultKeys: DEFAULT_HOTKEYS["searchSubtitles"], category: "subtitles" },
+  { id: "toggleLivingSubs", label: "Живые субтитры (выкл / вкл)", defaultKeys: DEFAULT_HOTKEYS["toggleLivingSubs"], category: "subtitles" },
 
   // Скорость
   { id: "speedUp", label: "Увеличить скорость", defaultKeys: DEFAULT_HOTKEYS["speedUp"], category: "speed" },

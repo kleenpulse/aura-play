@@ -1025,6 +1025,7 @@ export const ru: TranslationDict = {
         speedReset: "Сбросить скорость (1.0x)",
         toggleElasticTime: "Эластичное время (выкл / вкл)",
         toggleGhosts: "Призраки (выкл / вкл)",
+        toggleLivingSubs: "Живые субтитры (выкл / вкл)",
         cutMark: "Монтажные файлы: начать пропуск / закончить здесь",
         miniPlayer: "Мини-плеер и медиатека / полный плеер",
         floatMode: "Парящее окно поверх всех / обычное окно",

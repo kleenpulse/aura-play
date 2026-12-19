@@ -1,0 +1,166 @@
+/*
+ * Aura, Living subtitles: captions drawn by the interface over the picture.
+ * A line's size follows how loud it is said (--living-scale), a named speaker
+ * keeps one colour, and a sound caption sits on the side the sound is on.
+ */
+
+.living-subs {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font-family);
+  /* The size of a line said at the film's usual level, tied to the window's height. */
+  --living-base: clamp(15px, 4.3vh, 62px);
+}
+
+.living-subs__stack {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  font-size: var(--living-base);
+}
+
+.living-subs__stack--bottom {
+  bottom: calc(6% + var(--living-lift, 0px));
+  transition: bottom 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.living-subs__stack--top {
+  top: 7%;
+}
+
+.living-subs__stack--left,
+.living-subs__stack--right {
+  top: 42%;
+  width: 27%;
+}
+
+.living-subs__stack--left {
+  left: 3.5%;
+  right: auto;
+  align-items: flex-start;
+}
+
+.living-subs__stack--right {
+  left: auto;
+  right: 3.5%;
+  align-items: flex-end;
+}
+
+.living-cue {
+  max-width: 100%;
+  font-size: calc(1em * var(--living-scale, 1));
+  font-weight: 600;
+  line-height: 1.26;
+  color: #fff;
+  text-align: center;
+  white-space: pre-line;
+  text-wrap: balance;
+  text-shadow:
+    0 0 0.09em rgba(0, 0, 0, 0.95),
+    0 0.06em 0.22em rgba(0, 0, 0, 0.9),
+    0 0 0.6em rgba(0, 0, 0, 0.55);
+  animation: living-cue-in 150ms ease-out both;
+}
+
+.living-cue--loud {
+  font-weight: 700;
+}
+
+.living-cue--soft {
+  font-weight: 500;
+  opacity: 0.84;
+}
+
+.living-cue--sound,
+.living-cue--music {
+  font-size: calc(0.82em * var(--living-scale, 1));
+  font-style: italic;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.living-subs__stack--left .living-cue {
+  text-align: left;
+}
+
+.living-subs__stack--right .living-cue {
+  text-align: right;
+}
+
+.living-cue__name {
+  display: block;
+  margin-bottom: 0.22em;
+  font-size: 0.5em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--living-voice);
+}
+
+/* A speaker's words carry a little of the speaker's colour; the name carries all of it. */
+.living-cue[class*="living-cue--voice-"] {
+  color: color-mix(in srgb, var(--living-voice) 28%, #fff);
+}
+
+.living-cue--voice-0 {
+  --living-voice: #e6c27a;
+}
+
+.living-cue--voice-1 {
+  --living-voice: #8fc7ff;
+}
+
+.living-cue--voice-2 {
+  --living-voice: #ff9fb0;
+}
+
+.living-cue--voice-3 {
+  --living-voice: #8fe3c0;
+}
+
+.living-cue--voice-4 {
+  --living-voice: #c7a8ff;
+}
+
+.living-cue--voice-5 {
+  --living-voice: #ffb98a;
+}
+
+@keyframes living-cue-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.22em);
+  }
+}
+
+html.no-animations .living-cue {
+  animation: none;
+}
+
+html.no-animations .living-subs__stack--bottom {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .living-cue {
+    animation: none;
+  }
+
+  .living-subs__stack--bottom {
+    transition: none;
+  }
+}
+
+/* The subtitles submenu grows to fit its rows: a name, a mark and a shortcut do not fit the track list's fixed width. */
+.context-menu__submenu--subs {
+  width: max-content;
+  max-width: 320px;
+}

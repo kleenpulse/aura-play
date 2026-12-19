@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { usePlayerState } from "../../../contexts/PlayerStateContext";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import type { SubtitleLine } from "../subtitleTypes";
+import { requestSubtitleLines } from "../../../utils/subtitleLines";
 
 /**
  * Глобальный кэш разобранных субтитров для мгновенного отображения
@@ -89,9 +90,8 @@ export function useSubtitlesAnalysis() {
       setIsAnalyzing(true);
       setAnalyzeError(null);
       try {
-        const result = await invoke<SubtitleLine[]>("analyze_subtitle_track", {
-          trackId,
-        });
+        // Aura: one shared read per track, so this window and Living subtitles never cancel each other.
+        const result = await requestSubtitleLines(mediaPath || "", trackId, "search");
         // Если пока шёл FFmpeg пользователь уже выбрал другую дорожку — игнорируем.
         if (
           analyzeSeqRef.current !== seq ||

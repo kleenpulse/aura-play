@@ -80,6 +80,9 @@
 /* Aura: glass surfaces keep their colour where they leave the picture. */
 @import "./styles/aura/glass-bars.css";
 
+/* Aura: Living subtitles, captions drawn by the interface. */
+@import "./styles/aura/living-subs.css";
+
 /* Aura: Settings keeps one size, whatever tab or section is open. */
 @import "./styles/aura/settings-steady.css";
 
