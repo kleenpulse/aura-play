@@ -53,8 +53,11 @@
 
 .ui-select__content {
   position: relative;
-  /* Above the Explorer (800) and the side panels (900), under the title bar. */
-  z-index: 950;
+  /* The list is portalled to <body>, so it must clear whatever its trigger
+     sits in: the Explorer (800), the side panels (900) and Settings, whose
+     scrim is --z-modal. Below it, the list was drawn under the scrim, dimmed
+     and out of reach. */
+  z-index: var(--z-popover);
   min-width: var(--radix-select-trigger-width);
   max-height: var(--radix-select-content-available-height);
   overflow: hidden;

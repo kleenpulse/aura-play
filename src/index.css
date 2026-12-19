@@ -80,6 +80,9 @@
 /* Aura: glass surfaces keep their colour where they leave the picture. */
 @import "./styles/aura/glass-bars.css";
 
+/* Aura: Settings keeps one size, whatever tab or section is open. */
+@import "./styles/aura/settings-steady.css";
+
 /* 9. Aura: no lines, shades instead. Last, so its layer answers every line above. */
 @import "./styles/aura/quiet-scrollbars.css";
 @import "./styles/aura/no-lines.css";
