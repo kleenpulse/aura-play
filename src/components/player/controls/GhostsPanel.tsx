@@ -18,47 +18,29 @@ import {
   type GhostRow,
 } from "../../../utils/ghosts";
 import { formatGhostAmount, ghostsText } from "../../../utils/ghostsText";
+import { mountGhostsPanelHost, setGhostsPanelOpen, useGhostsPanelOpen } from "../../../utils/ghostsPanel";
 
 /**
- * The Ghosts button in the control bar. Click opens the panel, right click
- * switches Ghosts on or off.
+ * The Ghosts panel's place in the control bar. The panel is opened from the
+ * right-click menu and sits above the bar's right end; the marker gives it
+ * the bar to mount in without taking a place among the buttons.
  */
-export function GhostsButton() {
-  const ghosts = useSyncExternalStore(subscribeGhosts, getGhostsSnapshot);
+export function GhostsPanelHost() {
+  const open = useGhostsPanelOpen();
   const controlsVisible = useContext(ControlsVisibilityContext);
-  const [open, setOpen] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const text = ghostsText();
+  const markerRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (!controlsVisible) setOpen(false);
+    if (!controlsVisible) setGhostsPanelOpen(false);
   }, [controlsVisible]);
 
-  let tip = text.tipOff;
-  if (ghosts.enabled) tip = ghosts.rows.length > 0 ? text.tipCount(ghosts.rows.length) : text.tipNone;
+  // The panel can open only while this bar is here, and closes when it goes.
+  useEffect(() => mountGhostsPanelHost(), []);
 
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        id="btn-ghosts"
-        className={`control-btn ghosts-btn ${ghosts.enabled ? "control-btn--active" : ""}`}
-        aria-label={text.name}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? "player-ghosts-panel" : undefined}
-        data-tip={tip}
-        onClick={() => setOpen((value) => !value)}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          toggleGhosts();
-        }}
-      >
-        <Ghost size={18} aria-hidden="true" />
-      </button>
-      {open && <GhostsPanel anchorRef={buttonRef} onClose={() => setOpen(false)} />}
+      <span ref={markerRef} hidden />
+      {open && <GhostsPanel anchorRef={markerRef} onClose={() => setGhostsPanelOpen(false)} />}
     </>
   );
 }
@@ -75,7 +57,7 @@ function rowDetails(row: GhostRow): string {
 }
 
 interface GhostsPanelProps {
-  anchorRef: RefObject<HTMLButtonElement | null>;
+  anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
 }
 

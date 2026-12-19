@@ -167,6 +167,11 @@ export function ContextMenu({
     handleCancelDownloadTrack,
   } = usePlayerState();
 
+  // Aura: the pin entry shows whether the window is pinned (the bar's button is gone).
+  const [isPinned, setIsPinned] = useState(false);
+  useEffect(() => {
+    getCurrentWindow().isAlwaysOnTop().then(setIsPinned).catch(() => {});
+  }, []);
   const [currentSpeed, setCurrentSpeed] = useState<number>(1.0);
   const [currentRotation, setCurrentRotation] = useState<number>(0);
   const [frameMode, setFrameMode] = useState<"stretch" | "fit" | "fill">("fit");
@@ -852,6 +857,7 @@ export function ContextMenu({
         selectedSlot,
         visibleButtons,
         hotkeys,
+        isPinned,
         onOpenFile,
         onShowChapters,
         onShowSubtitlesSearch,
@@ -932,6 +938,7 @@ export function ContextMenu({
       handleSetAmbientMode,
       handleDownloadTrack,
       handleCancelDownloadTrack,
+      isPinned,
       handleToggleAlwaysOnTop,
       handleTakeScreenshot,
       handleSetRepeatMode,

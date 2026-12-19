@@ -1,6 +1,7 @@
 import { useTranslation } from "../../../i18n/LanguageContext";
 import { ControlButtonsPreviewCard } from "./ControlButtonsPreviewCard";
 import { SecondsInput } from "./SecondsInput";
+import { isMovedBarButton, withoutMovedButtons } from "../../../utils/barToMenu";
 import "../../../styles/modals/settings/settings-control-buttons.css";
 
 interface Props {
@@ -35,12 +36,12 @@ export function ControlButtonsSettings({ visibleButtons, onVisibilityChange, see
     ] },
   ];
   return <div className="control-buttons-settings">
-    <ControlButtonsPreviewCard visibleButtons={visibleButtons}
+    <ControlButtonsPreviewCard visibleButtons={withoutMovedButtons(visibleButtons)}
       seekStepSeconds={seekStepSeconds} skipOpeningSeconds={skipOpeningSeconds} />
     <div className="control-buttons-settings__groups">
       {groups.map(group => <fieldset key={group.title} className="control-buttons-settings__group">
         <legend className="sr-only">{group.title}</legend>
-        {group.items.map(item => {
+        {group.items.filter(item => !isMovedBarButton(item.id)).map(item => {
           const enabled = visibleButtons[item.id] ?? item.defaultVisible;
           return <div key={item.id} className="control-buttons-settings__row">
             <label className="control-buttons-settings__toggle">

@@ -8,6 +8,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { type MenuItemId, isMenuItemId } from "./contextMenuRegistry";
+import { moveBarItemsIn, noteBarItemsMoved } from "./barToMenu";
 
 /** Запись раскладки меню: пункт или разделитель. */
 export type LayoutEntry =
@@ -31,7 +32,9 @@ export const DEFAULT_LAYOUT: LayoutEntry[] = [
   { type: "divider" },
   { type: "item", id: "screenshot" },
   { type: "item", id: "chapters" },
+  { type: "item", id: "ghosts" },
   { type: "divider" },
+  { type: "item", id: "always_on_top" },
   { type: "item", id: "control_buttons_visibility" },
   { type: "item", id: "presets" },
   { type: "divider" },
@@ -88,18 +91,21 @@ export async function initLayoutFromBackend(): Promise<LayoutEntry[]> {
     const json = await invoke<string>("get_context_menu_layout");
     if (json && json.trim().length > 0) {
       const parsed = JSON.parse(json);
-      const validated = validateLayout(parsed);
+      const validated = moveBarItemsIn(validateLayout(parsed));
       // Persist validation repairs, without removing valid saved menu items.
       if (JSON.stringify(validated) !== JSON.stringify(parsed)) {
         await invoke("save_context_menu_layout", {
           layoutJson: JSON.stringify(validated, null, 2),
         });
       }
+      noteBarItemsMoved();
       cachedLayout = validated;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(validated));
       window.dispatchEvent(new Event(LAYOUT_CHANGED_EVENT));
       return [...validated];
     }
+    // No saved menu: the defaults already carry the entries moved from the bar.
+    noteBarItemsMoved();
   } catch (err) {
     console.error("Ошибка чтения портативного файла config/context_menu.json:", err);
   }

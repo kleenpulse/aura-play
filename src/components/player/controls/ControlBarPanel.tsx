@@ -7,7 +7,8 @@ import { X } from "lucide-react";
 const CONFIRM_MS = 3000;
 
 interface ControlBarPanelProps {
-  anchorRef: RefObject<HTMLButtonElement | null>;
+  /** The button the panel belongs to, or a hidden marker in the bar when it has none. */
+  anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   id: string;
   /** The panel's own class, next to the shared ones. */
@@ -21,7 +22,8 @@ interface ControlBarPanelProps {
 /**
  * A panel above a control bar button. It mounts inside the control bar and
  * carries the popover classes, so it takes the bar's material, hides with the
- * bar and sits above its button the way the track and speed popovers do.
+ * bar and sits above its button the way the track and speed popovers do. A
+ * panel with no button of its own sits above the bar's right end.
  * Everything under the header scrolls as one.
  */
 export function ControlBarPanel({
@@ -53,10 +55,12 @@ export function ControlBarPanel({
       if (hostRect.width <= 0) return;
       // The interface may be zoomed; work in the bar's own pixels.
       const scale = host.offsetWidth > 0 ? hostRect.width / host.offsetWidth : 1;
-      const centre = (anchorRect.left - hostRect.left + anchorRect.width / 2) / scale;
       const half = panel.offsetWidth / 2;
       const least = half + 8;
       const most = Math.max(least, host.offsetWidth - half - 8);
+      // A hidden marker has no box: the panel goes to the bar's right end.
+      const centre =
+        anchorRect.width > 0 ? (anchorRect.left - hostRect.left + anchorRect.width / 2) / scale : most;
       setPlace({
         left: `${Math.round(Math.max(least, Math.min(centre, most)))}px`,
         right: "auto",

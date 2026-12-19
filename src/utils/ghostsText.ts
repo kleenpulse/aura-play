@@ -5,9 +5,8 @@ import { APP_NAME } from "./auraName";
 
 interface GhostsText {
   name: string;
-  tipOff: string;
-  tipNone: string;
-  tipCount: (count: number) => string;
+  /** What the right-click menu entry does, for the menu's settings. */
+  menuHint: string;
   on: string;
   off: string;
   switchLabel: string;
@@ -62,9 +61,7 @@ function ruPlural(count: number, one: string, few: string, many: string): string
 const TEXT: Record<"en" | "ru", GhostsText> = {
   en: {
     name: "Ghosts",
-    tipOff: "Ghosts: see how a film was watched before.\nRight click: on / off",
-    tipNone: "Ghosts: none for this film yet.\nRight click: on / off",
-    tipCount: (count) => `Ghosts: ${count} in this film.\nRight click: on / off`,
+    menuHint: "Open the Ghosts panel: how this film was watched before",
     on: "Ghosts: on",
     off: "Ghosts: off",
     switchLabel: "Remember how films are watched",
@@ -113,9 +110,7 @@ const TEXT: Record<"en" | "ru", GhostsText> = {
   },
   ru: {
     name: "Призраки",
-    tipOff: "Призраки: как этот фильм смотрели раньше.\nПКМ: вкл / выкл",
-    tipNone: "Призраки: для этого фильма пока нет.\nПКМ: вкл / выкл",
-    tipCount: (count) => `Призраки: ${count} в этом фильме.\nПКМ: вкл / выкл`,
+    menuHint: "Открыть панель Призраков: как этот фильм смотрели раньше",
     on: "Призраки: включены",
     off: "Призраки: выключены",
     switchLabel: "Запоминать, как смотрят фильмы",

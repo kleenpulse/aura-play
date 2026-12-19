@@ -6,7 +6,8 @@ import { useControlPopover } from "./controls/useControlPopover";
 import { ControlsVisibilityContext } from "./controls/ControlsVisibilityContext";
 import { MorphTooltip } from "./controls/MorphTooltip";
 import { ElasticTimeButton } from "./controls/ElasticTimeButton";
-import { GhostsButton } from "./controls/GhostsButton";
+import { GhostsPanelHost } from "./controls/GhostsPanel";
+import { isMovedBarButton } from "../../utils/barToMenu";
 import { CutsButton } from "./controls/CutsButton";
 import { UpNextButton } from "./controls/UpNextButton";
 import { UpNextRail } from "./upnext/UpNextRail";
@@ -581,6 +582,7 @@ export function PlayerControls({
   const flatUtilityIds = useMemo(() => utilityCards.flat(), [utilityCards]);
 
   const utilityOverflowActionById = (id: UtilityButtonId): OverflowAction | null => {
+    if (isMovedBarButton(id)) return null;
     switch (id) {
       case "skipOpening":
         return visibleButtons.skipOpening !== false
@@ -1055,7 +1057,7 @@ export function PlayerControls({
     <>
     <UpNextButton />
     <ElasticTimeButton />
-    <GhostsButton />
+    <GhostsPanelHost />
     <CutsButton />
     <button
       key="more"
@@ -1083,6 +1085,7 @@ export function PlayerControls({
   );
 
   const renderUtilityButtonById = (id: UtilityButtonId): React.ReactNode => {
+    if (isMovedBarButton(id)) return null;
     switch (id) {
       case "speed":
         return isSpeedButtonShown() ? renderSpeedButtonContent() : null;
