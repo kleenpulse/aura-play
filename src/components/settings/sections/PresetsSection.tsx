@@ -641,7 +641,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({ onPresetApplied 
           <div className="preset-tag" title={dict.settings.presets.ambientTitle}>
             <Sun size={12} />
             <span>
-              {data.ambient.mode === "blur"
+              {data.ambient.mode === "blur" || data.ambient.mode === "ambilight"
                 ? dict.settings.presets.ambientBlur
                 : dict.settings.presets.ambientOff}
             </span>

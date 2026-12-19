@@ -15,6 +15,8 @@ export interface AmbientSettings {
   direction_left: boolean;
   direction_right: boolean;
   hdr_dim: boolean;
+  /** Aura: how bright the bar fill is next to the picture, percent of the picture. */
+  fill_level: number;
 }
 
 export interface AmbientLayout {
@@ -42,6 +44,7 @@ export interface AmbientPresetSettings {
   direction_left?: boolean;
   direction_right?: boolean;
   hdr_dim?: boolean;
+  fill_level?: number;
 }
 
 export const DEFAULT_AMBIENT_SETTINGS: AmbientSettings = {
@@ -59,6 +62,7 @@ export const DEFAULT_AMBIENT_SETTINGS: AmbientSettings = {
   direction_left: true,
   direction_right: true,
   hdr_dim: true,
+  fill_level: 50,
 };
 
 function clamp(value: number, min: number, max: number, fallback: number): number {
@@ -74,8 +78,9 @@ function readBoolean(value: unknown, fallback: boolean): boolean {
 }
 
 function readMode(value: unknown): AmbientMode {
+  // Aura: the plain blur is gone; a saved "blur" becomes the faded fill.
   return value === "blur" || value === "ambilight"
-    ? value
+    ? "ambilight"
     : "off";
 }
 
@@ -111,5 +116,6 @@ export function normalizeAmbientSettings(value: unknown): AmbientSettings {
     direction_left: readBoolean(source.direction_left, DEFAULT_AMBIENT_SETTINGS.direction_left),
     direction_right: readBoolean(source.direction_right, DEFAULT_AMBIENT_SETTINGS.direction_right),
     hdr_dim: readBoolean(source.hdr_dim, DEFAULT_AMBIENT_SETTINGS.hdr_dim),
+    fill_level: Math.round(clamp(readNumber(source.fill_level, DEFAULT_AMBIENT_SETTINGS.fill_level), 10, 100, DEFAULT_AMBIENT_SETTINGS.fill_level)),
   };
 }

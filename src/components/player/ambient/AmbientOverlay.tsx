@@ -8,6 +8,7 @@ import {
 } from "../../../utils/ambientSettingsUtils";
 import { AmbilightShadowRenderer } from "./AmbilightRenderer";
 import { areAmbientLayoutsEqual, hasVisibleBars } from "./falloffMath";
+import { RoomWeatherDim } from "./RoomWeatherDim";
 
 /**
  * Входные параметры модульного оверлея подсветки Ambient Light.
@@ -176,6 +177,7 @@ export const AmbientOverlay = memo(function AmbientOverlay({
   return (
     <div ref={containerRef} className="ambient-overlay">
       <canvas ref={canvasRef} className="ambient-shadow-canvas" />
+      <RoomWeatherDim layout={layout} level={settings.fill_level} />
     </div>
   );
 });

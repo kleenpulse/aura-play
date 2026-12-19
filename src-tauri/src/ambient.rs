@@ -28,6 +28,13 @@ fn default_true() -> bool {
     true
 }
 
+/// Aura: how bright the bar fill is next to the picture, in percent of the picture.
+pub const DEFAULT_FILL_LEVEL: u32 = 50;
+
+fn default_fill_level() -> u32 {
+    DEFAULT_FILL_LEVEL
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(default)]
 pub struct AmbientSettings {
@@ -56,6 +63,8 @@ pub struct AmbientSettings {
     pub direction_right: bool,
     #[serde(default = "default_true")]
     pub hdr_dim: bool,
+    #[serde(default = "default_fill_level")]
+    pub fill_level: u32,
 }
 
 impl Default for AmbientSettings {
@@ -75,6 +84,7 @@ impl Default for AmbientSettings {
             direction_left: true,
             direction_right: true,
             hdr_dim: true,
+            fill_level: DEFAULT_FILL_LEVEL,
         }
     }
 }
@@ -82,6 +92,11 @@ impl Default for AmbientSettings {
 impl AmbientSettings {
     pub fn normalized(&self) -> Self {
         let mut value = self.clone();
+        // Aura: the plain blur is gone; a saved "blur" becomes the faded fill.
+        if value.mode == AmbientMode::Blur {
+            value.mode = AmbientMode::Ambilight;
+        }
+        value.fill_level = value.fill_level.clamp(10, 100);
         value.blur_radius = value.blur_radius.clamp(5, 150);
         value.brightness = if value.brightness == 0 {
             100
@@ -210,10 +225,10 @@ impl AmbientController {
     }
 
     pub fn cycle_mode(current: &AmbientMode) -> AmbientMode {
+        // Aura: one switch, off and on.
         match current {
-            AmbientMode::Off => AmbientMode::Blur,
-            AmbientMode::Blur => AmbientMode::Ambilight,
-            AmbientMode::Ambilight => AmbientMode::Off,
+            AmbientMode::Off => AmbientMode::Ambilight,
+            AmbientMode::Blur | AmbientMode::Ambilight => AmbientMode::Off,
         }
     }
 
@@ -229,16 +244,35 @@ mod tests {
     fn mode_cycle_transitions_cleanly() {
         assert_eq!(
             AmbientController::cycle_mode(&AmbientMode::Off),
-            AmbientMode::Blur
-        );
-        assert_eq!(
-            AmbientController::cycle_mode(&AmbientMode::Blur),
             AmbientMode::Ambilight
         );
         assert_eq!(
             AmbientController::cycle_mode(&AmbientMode::Ambilight),
             AmbientMode::Off
         );
+        assert_eq!(
+            AmbientController::cycle_mode(&AmbientMode::Blur),
+            AmbientMode::Off
+        );
+    }
+
+    #[test]
+    fn a_saved_blur_becomes_the_faded_fill() {
+        let saved: AmbientSettings =
+            serde_json::from_str(r#"{"mode":"blur","blur_radius":120}"#).unwrap();
+        let settings = saved.normalized();
+        assert_eq!(settings.mode, AmbientMode::Ambilight);
+        assert_eq!(settings.blur_radius, 120);
+        assert_eq!(settings.fill_level, DEFAULT_FILL_LEVEL);
+        assert_eq!(AmbientSettings::default().mode, AmbientMode::Off);
+    }
+
+    #[test]
+    fn fill_level_stays_in_range() {
+        let low = AmbientSettings { fill_level: 0, ..AmbientSettings::default() }.normalized();
+        let high = AmbientSettings { fill_level: 400, ..AmbientSettings::default() }.normalized();
+        assert_eq!(low.fill_level, 10);
+        assert_eq!(high.fill_level, 100);
     }
 
     #[test]

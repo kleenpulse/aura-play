@@ -534,6 +534,7 @@ export interface TranslationDict {
       ambientBrightness: string;
       ambientBrightnessAria: string;
       reset100pct: string;
+      resetFillLevel: string;
       ambientSaturation: string;
       ambientSaturationAria: string;
       ambientColorTitle: string;
