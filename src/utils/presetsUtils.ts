@@ -1663,7 +1663,7 @@ export function isSettingsMatchingPreset(
     const currentAmbient = normalizeAmbientSettings(current.ambient);
     const presetAmbient = normalizeAmbientSettings(preset.ambient);
     if (currentAmbient.mode !== presetAmbient.mode) return false;
-    if (currentAmbient.mode === "blur") {
+    if (currentAmbient.mode !== "off") {
       if (currentAmbient.blur_radius !== presetAmbient.blur_radius) return false;
     }
 

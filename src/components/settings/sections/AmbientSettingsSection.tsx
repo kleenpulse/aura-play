@@ -60,7 +60,7 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
           className="radius-segmented theme-card"
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
             gap: "var(--space-4)",
             padding: "var(--segment-padding)",
             background: "var(--surface-card)",
@@ -70,7 +70,6 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
         >
           {[
             { id: "off", label: dict.settings.appearance.ambientOff },
-            { id: "blur", label: dict.settings.appearance.ambientBlur },
             { id: "ambilight", label: dict.settings.appearance.ambientAmbilight },
           ].map((item) => {
             const isSel = ambientSettings.mode === item.id;
@@ -164,6 +163,20 @@ export const AmbientSettingsSection = memo(function AmbientSettingsSection({
         {/* Дополнительные параметры плавного затухания AmbiLight */}
         {ambientSettings.mode === "ambilight" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <AmbientTuneRow
+              icon={<Sun size={15} className="t-accent" />}
+              label={dict.settings.appearance.ambientBrightness}
+              value={ambientSettings.fill_level ?? DEFAULT_AMBIENT_SETTINGS.fill_level}
+              min={10}
+              max={100}
+              step={5}
+              def={DEFAULT_AMBIENT_SETTINGS.fill_level}
+              unit="%"
+              resetTitle={dict.settings.appearance.resetFillLevel}
+              ariaLabel={dict.settings.appearance.ambientBrightnessAria}
+              onChange={(v) => updateAmbient({ fill_level: v }, false)}
+              onReset={() => updateAmbient({ fill_level: DEFAULT_AMBIENT_SETTINGS.fill_level }, true)}
+            />
             <AmbientTuneRow
               icon={<Sparkles size={15} className="t-accent" />}
               label={dict.settings.appearance.ambientFade}
