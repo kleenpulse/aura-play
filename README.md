@@ -114,7 +114,7 @@ You can change every shortcut in **Settings → Hotkeys**.
 - **Name and identity.** The app is called Aura play, its executable is `Aura.exe`, and it uses its own icon and identifier (`io.github.kleenpulse.aura`). Internal names such as storage keys, event names and the Rust crate name are still upstream's, so upstream changes merge cleanly.
 - **Pinned native libraries.** `libmpv-2.dll`, `ffmpeg.exe` and `mediainfo.dll` are downloaded from their original publishers and checked against a size and SHA-256 hash fixed in [`scripts/binary-pins.ts`](scripts/binary-pins.ts). Upstream's repackaged dependency bundle is not used. All three are LGPL builds.
 - **No self-updater.** The built-in updater is switched off in [`src-tauri/src/fork_policy.rs`](src-tauri/src/fork_policy.rs). To update, build a new version or install a newer release.
-- **AI upscaling is not available in a standard build.** The upscale runtime downloader works and fetches files only from this fork's [`inference-v1`](https://github.com/kleenpulse/L-MPV/releases/tag/inference-v1) release. Each archive is checked against hashes compiled into the executable. However, the pinned libmpv does not include the `vf_animejanai` filter, so upscaling cannot run with it.
+- **AI upscaling is not available in a standard build.** The upscale runtime downloader works and fetches files only from this fork's [`inference-v1`](https://github.com/kleenpulse/aura-play/releases/tag/inference-v1) release. Each archive is checked against hashes compiled into the executable. However, the pinned libmpv does not include the `vf_animejanai` filter, so upscaling cannot run with it.
 - **Content Security Policy.** `tauri.conf.json` sets a strict Content Security Policy for the interface.
 - **File associations that respect other apps.** Registering file types adds Aura play to the *Open with* list. It never overwrites another program's default.
 - **Bun only.** Packages, scripts and tests run on Bun. There is no `package-lock.json`.
@@ -137,7 +137,7 @@ The [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#wind
 ### 1. Clone and install
 
 ```powershell
-git clone https://github.com/kleenpulse/L-MPV.git aura-play
+git clone https://github.com/kleenpulse/aura-play.git
 Set-Location aura-play
 rustup override set stable-x86_64-pc-windows-msvc
 bun install --ignore-scripts
@@ -196,7 +196,13 @@ One Rust test, `live_bitrate::tests::real_ffmpeg_long_gop…`, is known to fail:
 
 ## Credits
 
-- **[L-MPV](https://github.com/Menely/L-MPV)** by **[Menely](https://github.com/Menely)**, which this player is built on.
+Aura play exists because of **[L-MPV](https://github.com/Menely/L-MPV)** by **[Menely](https://github.com/Menely)**. Most of the code in this repository is L-MPV's: mpv playback, the settings system, subtitles, MediaInfo, the playlist, the hotkey editor, AI upscaling and much more. Aura play is a derived work of L-MPV, released under the same GPL-3.0 licence.
+
+GitHub does not show this repository as a fork, so the link to L-MPV is stated here and kept in the code: the complete L-MPV commit history, with every author's name, is part of this repository's history.
+
+Thank you to:
+
+- **[Menely](https://github.com/Menely)**, the author and maintainer of L-MPV, and every **[L-MPV contributor](https://github.com/Menely/L-MPV/graphs/contributors)**.
 - **[mpv](https://mpv.io/)**, the playback engine. The libmpv builds come from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild).
 - **[FFmpeg](https://ffmpeg.org/)**, through the [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) builds.
 - **[MediaInfo](https://mediaarea.net/en/MediaInfo)** by MediaArea.

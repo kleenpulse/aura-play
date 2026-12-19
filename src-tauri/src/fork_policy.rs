@@ -25,7 +25,7 @@ pub const UPSCALE_RUNTIME_DOWNLOADS: bool = true;
 /// Where the upscale runtime archives are downloaded from: this fork's mirror
 /// of upstream's `inference-v1` release.
 pub const INFERENCE_RELEASE_URL: &str =
-    "https://github.com/kleenpulse/L-MPV/releases/download/inference-v1";
+    "https://github.com/kleenpulse/aura-play/releases/download/inference-v1";
 
 /// The reviewed `dependency-sources.json` of the `inference-v1` release: the
 /// versions it was built from and the size and sha256 of every archive.
@@ -93,7 +93,7 @@ mod tests {
     fn archives_come_from_this_fork() {
         assert_eq!(
             inference_asset_url("component-trt-sm75.7z"),
-            "https://github.com/kleenpulse/L-MPV/releases/download/inference-v1/component-trt-sm75.7z"
+            "https://github.com/kleenpulse/aura-play/releases/download/inference-v1/component-trt-sm75.7z"
         );
         let downloader = include_str!("upscale/downloader.rs");
         assert!(!downloader.contains("Menely/L-MPV"), "the downloader still names upstream's release");
