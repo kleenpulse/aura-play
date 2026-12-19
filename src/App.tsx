@@ -18,6 +18,8 @@ import { usePlayerState } from "./contexts/PlayerStateContext";
 import { useOsd, showOsd } from "./hooks/useOsd";
 import { useAutoUpscale } from "./hooks/useAutoUpscale";
 import { toggleElasticTime } from "./utils/elasticTime";
+import { toggleLivingSubs } from "./utils/livingSubs";
+import { LivingSubtitles } from "./components/player/LivingSubtitles";
 import { toggleGhosts } from "./utils/ghosts";
 import { cutMark } from "./utils/cuts";
 import { getCurrentWindow, PhysicalSize } from "@tauri-apps/api/window";
@@ -997,6 +999,9 @@ function App() {
       case "toggleGhosts":
         toggleGhosts();
         break;
+      case "toggleLivingSubs":
+        toggleLivingSubs();
+        break;
       case "cutMark":
         void cutMark();
         break;
@@ -1477,6 +1482,7 @@ function App() {
           mediaPath={mediaInfo?.path}
           videoReady={Boolean(mediaInfo?.video_ready)}
         />
+        <LivingSubtitles lifted={isControlsVisible} hidden={mini || !hasMedia} />
         {hasMedia && !mini && mediaInfo && (mediaInfo.video_track === false || isAudioPath(mediaInfo.path)) && (
           <NowPlaying path={mediaInfo.path} paused={mediaInfo.paused} speed={mediaInfo.speed} />
         )}

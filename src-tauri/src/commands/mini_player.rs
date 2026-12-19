@@ -81,6 +81,20 @@ fn hide_subtitles(state: &PlayerState) {
     let _ = state.mpv.set_property_string("secondary-sub-visibility", "no");
 }
 
+/// Shows or hides the main subtitle track for a feature that draws the
+/// captions itself. While the card is up the track stays hidden, and the
+/// choice is what the card puts back when it closes.
+pub(super) fn set_main_subtitles_visible(state: &PlayerState, visible: bool) {
+    let value = if visible { "yes" } else { "no" };
+    let mut saved = SAVED_SUBTITLES.lock().unwrap_or_else(|e| e.into_inner());
+    match saved.as_mut() {
+        Some((primary, _)) => *primary = value.to_string(),
+        None => {
+            let _ = state.mpv.set_property_string("sub-visibility", value);
+        }
+    }
+}
+
 fn restore_subtitles(state: &PlayerState) {
     let saved = SAVED_SUBTITLES.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some((primary, secondary)) = saved {

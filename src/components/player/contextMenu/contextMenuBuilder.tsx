@@ -3,6 +3,7 @@ import {
   FolderOpen,
   AudioLines,
   Subtitles,
+  Captions,
   BookOpen,
   Monitor,
   RotateCw,
@@ -54,6 +55,8 @@ import { truncateMiddle } from "../../../utils/textUtils";
 import { isMovedBarButton } from "../../../utils/barToMenu";
 import { canOpenGhostsPanel, openGhostsPanel } from "../../../utils/ghostsPanel";
 import { ghostsText } from "../../../utils/ghostsText";
+import { isLivingSubsEnabled, toggleLivingSubs } from "../../../utils/livingSubs";
+import { livingSubsText } from "../../../utils/livingSubsText";
 
 export interface MenuItem {
   id?: string;
@@ -103,6 +106,7 @@ export const STATIC_ICONS = {
   film: <Film size={16} />,
   trash: <Trash2 size={16} />,
   search: <Search size={16} />,
+  livingSubs: <Captions size={16} />,
   audioTrack: <AudioLines size={16} />,
   subtitleTrack: <Subtitles size={16} />,
   chapters: <BookOpen size={16} />,
@@ -386,7 +390,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
       type: "submenu",
       icon: STATIC_ICONS.subtitleTrack,
       label: dict.settings.cmenuUI.subtitles,
-      submenuClassName: "context-menu__submenu--tracks",
+      submenuClassName: "context-menu__submenu--tracks context-menu__submenu--subs",
       children: [
         { type: "header" as const, label: dict.settings.cmenuUI.groupSubTracks },
         {
@@ -424,6 +428,19 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
           };
         }),
         { type: "header" as const, label: dict.settings.cmenuUI.groupSubTools },
+        // Aura: Living subtitles is switched where the track is chosen.
+        {
+          type: "item" as const,
+          icon: STATIC_ICONS.livingSubs,
+          label: livingSubsText().name,
+          shortcut: getKeyDisplay(hotkeys.toggleLivingSubs?.[0] || "Shift+KeyV"),
+          active: isLivingSubsEnabled(),
+          indicator: "dot" as const,
+          action: () => {
+            toggleLivingSubs();
+            handleClose();
+          },
+        },
         {
           type: "item" as const,
           icon: STATIC_ICONS.search,
