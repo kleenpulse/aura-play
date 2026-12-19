@@ -96,10 +96,11 @@ async function checkMenuPersistence() {
   const menuBundle = esbuild.buildSync({entryPoints:['src/utils/contextMenuLayout.ts'],bundle:true,write:false,platform:'node',format:'cjs',external:['@tauri-apps/api/core']}).outputFiles[0].text;
   const storage = new Map();
   let disk = '';
+  let failSave = false;
   const load = () => {
     const context = {module:{exports:{}},console,Event,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},require:()=>({invoke:async(command,args)=>{
       if(command==='get_context_menu_layout')return disk;
-      if(command==='save_context_menu_layout')disk=args.layoutJson;
+      if(command==='save_context_menu_layout'){if(failSave)throw new Error('save failed');disk=args.layoutJson;}
     }})};
     vm.runInNewContext(menuBundle,context);
     context.window={dispatchEvent(){}};
@@ -129,6 +130,21 @@ async function checkMenuPersistence() {
   same(await menu.initLayoutFromBackend(),reversed,'Custom ordering remains unchanged');
   storage.clear();disk=JSON.stringify([{type:'divider'}]);menu=load();
   same(await menu.initLayoutFromBackend(),defaults,'A menu with no items falls back to the default');
+  // A menu saved before pin, screenshot and Ghosts left the control bar gets the three entries, once.
+  const old=[{type:'item',id:'open_file'},{type:'item',id:'settings'}];
+  storage.clear();disk=JSON.stringify(old);menu=load();
+  const moved=await menu.initLayoutFromBackend();
+  for(const id of ['always_on_top','screenshot','ghosts'])assert(moved.some(e=>e.id===id),`A menu from before the move gets ${id}`);
+  same(JSON.parse(disk),moved,'The moved entries are written back to the portable file');
+  disk=JSON.stringify(old);menu=load();
+  same(await menu.initLayoutFromBackend(),old,'Moved entries the viewer removed stay removed');
+  // A save that fails does not use the move up: the next start offers the entries again.
+  const logError=console.error;
+  storage.clear();disk=JSON.stringify(old);failSave=true;console.error=()=>{};menu=load();
+  await menu.initLayoutFromBackend();
+  console.error=logError;failSave=false;menu=load();
+  assert((await menu.initLayoutFromBackend()).some(e=>e.id==='ghosts'),'A failed save leaves the move to be tried again');
+  same(JSON.parse(disk).filter(e=>e.id==='ghosts').length,1,'The retried move is written to the portable file');
   console.log('PASS context menu keeps saved entries across restart, repairs unknown ones and preserves custom layouts');
 }
 checkMenuPersistence().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,0 +1,27 @@
+/* Aura: glass that leaves the picture keeps its colour.
+
+   mpv's shader draws the glass only inside the picture. Where a surface
+   reaches into the bars beside it, the page paints a stand-in. Upstream's
+   stand-in is a white frost with a rim, matched to a glass that was gray;
+   Aura's clear glass is the scene under 50% black, so over a black bar the
+   frost showed as a gray end on every bar, drawer and menu that crossed the
+   picture's edge.
+
+   The stand-in here is one flat layer in the colour the shader would have
+   produced (src/theme/liquidGlass/barFill.ts sets it for the chosen tint),
+   with no rim, drawn to the border box as the shader's own shape is.
+
+   A cascade layer, so its !important answers upstream's unlayered ones and
+   upstream's file stays untouched. */
+
+@layer aura-glass-bars {
+  html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-bar="full"]:not([data-lg-off]):not([hidden]) {
+    background: var(--aura-glass-bar-fill, rgba(0, 0, 0, 0.5)) !important;
+  }
+
+  html[data-interface-theme="glass"][data-liquid-glass-active="true"] .app-container [data-lg-bar="partial"]:not([data-lg-off]):not([hidden]) {
+    --lg-bar-fill: var(--aura-glass-bar-fill, rgba(0, 0, 0, 0.5)) !important;
+    --lg-bar-rim: transparent !important;
+    background-clip: border-box !important;
+  }
+}

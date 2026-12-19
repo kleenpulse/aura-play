@@ -42,6 +42,7 @@ Most of the code is still upstream's. Aura play's own features live in new files
 - **Scrub lens.** When you hold the knob on the cinema scrub line, it opens into a glass lens.
 - **OLED black by default.** The default theme is true black, and an accent colour picks out the active controls. All of L-MPV's other themes are still in Settings.
 - **No lines.** Surfaces are told apart by shade, space and corner radius, not by borders.
+- **A shorter control bar.** Pin on top, screenshot and Ghosts are in the right-click menu, not on the bar. The controls stay on screen for as long as that menu is open.
 - **Motion.** Panels open on springs, the round buttons react when you press them, and the control bar tooltips change shape as they move from one button to the next.
 - **Window size.** The window stays at the size and position you choose. A file with a different shape gets black bars (or the blurred Ambient fill, if it is on), and the window comes back in the same place after a restart. To size the window to each video the way upstream does, choose **Settings → General → Window → Fit each video**.
 
@@ -63,8 +64,9 @@ When nothing is playing, Aura play opens on a library instead of an empty screen
 
 ### Ways to watch
 
+- **Up next.** A button in the control bar opens the queue as a wheel of picture cards at the right of the film. The card in the middle faces you and the ones above and below turn away. Scroll, and the wheel settles on a card; click a card to play it. The playing film's card shows how much of it is left. The others show their length, how much is left from where you stopped, or that you have watched them.
 - **Elastic time** (`E`). Plays quiet stretches faster and drops back to your own speed just before sound returns. Right-click the button to set the top speed (1.5×, 2×, 2.5× or 3×). The tooltip shows how much time this saves on the current file.
-- **Ghosts** (`G`). Remembers where a film was paused, rewound or skipped, and shows those moments as marks above the timeline the next time you watch it. You can save a viewing as a small file and send it to someone else, and it will line up with their copy of the film. Ghosts is off until you switch it on (right-click the button), and nothing leaves your computer unless you save a file.
+- **Ghosts** (`G`). Remembers where a film was paused, rewound or skipped, and shows those moments as marks above the timeline the next time you watch it. You can save a viewing as a small file and send it to someone else, and it will line up with their copy of the film. Ghosts is off until you switch it on, with `G` or in its panel (right-click the picture, then **Ghosts**), and nothing leaves your computer unless you save a file.
 - **Cut files.** A cut is a short list of instructions for one film: which parts to skip, what order to play them in, and notes that appear at set moments. It contains none of the film itself, so you can share it safely and others can play it on their own copy. Press `X` to mark the start and then the end of a skip.
 
 Elastic time, Ghosts and Cut files all work offline. Ghosts and Cut files recognise a film by its content, not its file name. When a shared file is opened on a different copy of the film, it is lined up by comparing the audio of the two copies. If the copies don't match, the file is refused.
@@ -104,7 +106,7 @@ You can change every shortcut in **Settings → Hotkeys**.
 | Stats overlay / MediaInfo | `I` / `Shift+F10` |
 | Settings | `F2` |
 | **Elastic time** | `E` |
-| **Ghosts panel** | `G` |
+| **Ghosts on / off** | `G` |
 | **Mark a skip (Cut files)** | `X` |
 | **Mini player** | `H` |
 | **Float** | `J` |

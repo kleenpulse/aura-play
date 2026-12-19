@@ -1,0 +1,310 @@
+/* ─── The up-next rail ───────────────────────────────────────────────────
+   The queue as a wheel of picture cards at the right of the picture
+   (components/player/upnext/UpNextRail.tsx).
+
+   White on black shades whatever the palette, as the cinema controls are, so
+   it reads on any frame; only a card's progress line carries the accent.
+   Cards are told apart by size and light, never by a line or a shadow. */
+
+.up-next-rail {
+  --rail-ink: 255, 255, 255;
+  --rail-shade: 0, 0, 0;
+  --rail-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  position: absolute;
+  top: calc(var(--titlebar-height, 40px) + 8px);
+  right: 16px;
+  /* --up-next-clear: how much of the frame the control bar takes, measured by the rail. */
+  bottom: calc(var(--up-next-clear, 88px) + 8px);
+  z-index: var(--z-controls);
+  width: min(20rem, 36%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: rgb(var(--rail-ink));
+  font-family: var(--font-family);
+  user-select: none;
+  transition: opacity 300ms var(--rail-ease);
+  animation: up-next-rail-in 300ms var(--rail-ease);
+}
+
+.up-next-rail[data-fullscreen] {
+  right: 32px;
+  width: min(22rem, 30%);
+}
+
+/* Hidden with the control bar: a plain fade, and nothing under it can be pressed. */
+.up-next-rail[data-hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes up-next-rail-in {
+  from {
+    opacity: 0;
+    translate: 12px 0;
+  }
+}
+
+/* ─── Head ──────────────────────────────────────────────────────────────── */
+
+.up-next-rail__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.up-next-rail__label {
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: rgba(var(--rail-shade), 0.5);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(var(--rail-ink), 0.85);
+}
+
+.up-next-rail__close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(var(--rail-shade), 0.5);
+  color: rgb(var(--rail-ink));
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-smooth);
+}
+
+.up-next-rail__close:hover {
+  background: rgba(var(--rail-shade), 0.72);
+}
+
+.up-next-rail__close:focus-visible {
+  outline: 2px solid rgba(var(--rail-ink), 0.8);
+  outline-offset: 2px;
+}
+
+/* ─── The wheel ─────────────────────────────────────────────────────────── */
+
+.up-next-rail__list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* The side room is for a card's focus ring. */
+  margin: 0 -8px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Wherever a scroll stops, a card settles at the middle. */
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  /* For the pads below, which are sized from the wheel and its cards. */
+  container-type: size;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 91%, transparent 100%);
+}
+
+.up-next-rail__pad {
+  display: none;
+  flex: none;
+}
+
+.up-next-card {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgb(18, 18, 20);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: center;
+  /* The flat stack: the playing card whole, the rest a step back. */
+  scale: 0.94;
+  opacity: 0.7;
+  transition: opacity 200ms var(--rail-ease), scale 200ms var(--rail-ease);
+}
+
+.up-next-card:hover,
+.up-next-card:focus-visible {
+  scale: 0.97;
+  opacity: 1;
+}
+
+.up-next-card[aria-current="true"] {
+  scale: 1;
+  opacity: 1;
+  cursor: default;
+}
+
+.up-next-card:focus-visible {
+  outline: 2px solid rgba(var(--rail-ink), 0.8);
+  outline-offset: 2px;
+}
+
+.up-next-card .explorer-picture {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
+
+.up-next-card .explorer-picture img {
+  transition: filter 200ms var(--rail-ease);
+}
+
+.up-next-card:not([aria-current="true"]):hover .explorer-picture img {
+  filter: brightness(1.1);
+}
+
+.up-next-card__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(var(--rail-shade), 0.9) 0%,
+    rgba(var(--rail-shade), 0.3) 50%,
+    rgba(var(--rail-shade), 0) 100%
+  );
+  pointer-events: none;
+}
+
+.up-next-card__text {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+/* A file's name tells it from its neighbours at the end (a date, an episode
+   number), so it gets two lines before any of it is cut. */
+.up-next-card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.up-next-card[aria-current="true"] .up-next-card__title {
+  font-size: 16px;
+}
+
+.up-next-card__meta {
+  font-size: 12px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--rail-ink), 0.75);
+}
+
+.up-next-card__bar {
+  display: block;
+  height: 3px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(var(--rail-ink), 0.25);
+}
+
+.up-next-card__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.up-next-card__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: auto;
+  border-radius: 50%;
+  background: rgba(var(--rail-shade), 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-smooth);
+}
+
+/* A triangle's weight sits left of its box: nudge it to look centred. */
+.up-next-card__play svg {
+  translate: 1px 0;
+}
+
+.up-next-card:hover .up-next-card__play,
+.up-next-card:focus-visible .up-next-card__play {
+  opacity: 1;
+}
+
+/* ─── The turn ──────────────────────────────────────────────────────────
+   Each card's own view timeline turns it as it crosses the rail: facing the
+   viewer at the middle, tilted back, smaller and dimmer toward the top and
+   bottom. The pads above the first card and below the last let each come
+   round to the middle, where the snap rests it.
+
+   Not with motion off (the app's switch or the system's), and not where view
+   timelines are missing: a time-based run would park every card at the last
+   keyframe. There the rail is the flat stack above, with no pads. */
+
+@keyframes up-next-drum {
+  0% {
+    transform: perspective(52rem) rotateX(-42deg) scale(0.78);
+    opacity: 0.3;
+  }
+  44%,
+  56% {
+    transform: perspective(52rem) rotateX(0deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(52rem) rotateX(42deg) scale(0.78);
+    opacity: 0.3;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Half the wheel, less half a card (as wide as the wheel, 16:9) and the gap. */
+    html:not(.no-animations) .up-next-rail__pad {
+      display: block;
+      height: max(0px, calc(50cqh - 28.125cqw - 4px));
+    }
+
+    html:not(.no-animations) .up-next-card,
+    html:not(.no-animations) .up-next-card:hover,
+    html:not(.no-animations) .up-next-card:focus-visible {
+      scale: 1;
+      animation: up-next-drum linear both;
+      animation-timeline: view(block);
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .up-next-rail {
+    animation: none;
+  }
+}

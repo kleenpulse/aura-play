@@ -44,10 +44,16 @@ describe("hud idle", () => {
 
   test("a panel holds the HUD up and nothing is pressed", () => {
     for (const panel of [".modal", ".settings-side-panel", ".playlist-drawer"]) {
-      const { root, dispatched } = stubDocument([panel, ".context-menu"]);
+      const { root, dispatched } = stubDocument([panel, ".track-popover"]);
       expect(settleHudForIdle(root)).toBe(false);
       expect(dispatched).toEqual([]);
     }
+  });
+
+  test("the right-click menu holds the HUD up and stays open", () => {
+    const { root, dispatched } = stubDocument([".context-menu"]);
+    expect(settleHudForIdle(root)).toBe(false);
+    expect(dispatched).toEqual([]);
   });
 
   test("a drag holds the HUD up", () => {

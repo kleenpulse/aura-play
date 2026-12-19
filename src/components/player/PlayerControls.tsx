@@ -6,8 +6,12 @@ import { useControlPopover } from "./controls/useControlPopover";
 import { ControlsVisibilityContext } from "./controls/ControlsVisibilityContext";
 import { MorphTooltip } from "./controls/MorphTooltip";
 import { ElasticTimeButton } from "./controls/ElasticTimeButton";
-import { GhostsButton } from "./controls/GhostsButton";
+import { GhostsPanelHost } from "./controls/GhostsPanel";
+import { isMovedBarButton } from "../../utils/barToMenu";
+import { timeFormatName } from "../../utils/strayText";
 import { CutsButton } from "./controls/CutsButton";
+import { UpNextButton } from "./controls/UpNextButton";
+import { UpNextRail } from "./upnext/UpNextRail";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -216,7 +220,7 @@ export function PlayerControls({
     setTimeFormat(nextFormat);
     saveTimeFormat(nextFormat);
     const option = TIME_FORMAT_OPTIONS.find((opt) => opt.id === nextFormat);
-    showOsd(dict.osd.timeFormat(option?.label || nextFormat));
+    showOsd(dict.osd.timeFormat(timeFormatName(dict, nextFormat, option?.label)));
   }, [timeFormat, dict]);
 
   // Синхронизация локальных настроек плеера (не зависит от активных поповеров)
@@ -579,6 +583,7 @@ export function PlayerControls({
   const flatUtilityIds = useMemo(() => utilityCards.flat(), [utilityCards]);
 
   const utilityOverflowActionById = (id: UtilityButtonId): OverflowAction | null => {
+    if (isMovedBarButton(id)) return null;
     switch (id) {
       case "skipOpening":
         return visibleButtons.skipOpening !== false
@@ -1051,8 +1056,9 @@ export function PlayerControls({
 
   const renderMoreButton = () => (
     <>
+    <UpNextButton />
     <ElasticTimeButton />
-    <GhostsButton />
+    <GhostsPanelHost />
     <CutsButton />
     <button
       key="more"
@@ -1080,6 +1086,7 @@ export function PlayerControls({
   );
 
   const renderUtilityButtonById = (id: UtilityButtonId): React.ReactNode => {
+    if (isMovedBarButton(id)) return null;
     switch (id) {
       case "speed":
         return isSpeedButtonShown() ? renderSpeedButtonContent() : null;
@@ -1394,6 +1401,7 @@ export function PlayerControls({
   return (
     <ControlsVisibilityContext value={controlsVisible}>
     {controlBarStyle === "cinema" && <CinemaCentreControls />}
+    <UpNextRail />
     <MorphTooltip rootRef={controlsPillRef} enabled={controlsVisible} />
     <div
       className={`player-controls-wrapper ${

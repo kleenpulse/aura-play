@@ -27,6 +27,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTranslation } from "../../../i18n/LanguageContext";
+import { strayText } from "../../../utils/strayText";
 import { AccordionSection } from "../components/AccordionSection";
 import { prepareVideoDisplay } from "../../player/heatmap/heatmapDisplay";
 import {
@@ -564,7 +565,7 @@ export const HeatmapSettingsSection: React.FC<HeatmapSettingsSectionProps> = ({
                       data-reset-hidden={isDefaultPalette}
                       disabled={isDefaultPalette}
                       tabIndex={isDefaultPalette ? -1 : 0}
-                      aria-label="Сбросить палитру спектра"
+                      aria-label={strayText().resetPalette}
                     >
                       <RotateCcw size={16} />
                     </button>
@@ -983,7 +984,7 @@ export const HeatmapSettingsSection: React.FC<HeatmapSettingsSectionProps> = ({
             disabled={isClearingCache}
           >
             <Trash2 size={12} className="t-accent" />
-            <span>{cacheFeedback || "Очистить кэш"}</span>
+            <span>{cacheFeedback || strayText().clearCache}</span>
           </button>
         </div>
       </div>

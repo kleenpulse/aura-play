@@ -8,6 +8,7 @@
 
 import type { TranslationDict } from "../i18n/types";
 import { APP_NAME } from "./auraName";
+import { ghostsText } from "./ghostsText";
 
 /** Уникальный идентификатор пункта меню. */
 export type MenuItemId =
@@ -32,6 +33,7 @@ export type MenuItemId =
   | "control_bar_style"
   | "control_buttons_visibility"
   | "heatmap"
+  | "ghosts"
   | "settings";
 
 /** Статический дескриптор пункта меню для конфигуратора. */
@@ -66,6 +68,7 @@ export const MENU_ITEM_REGISTRY: MenuItemDescriptor[] = [
   { id: "control_bar_style", label: "Стиль панели", iconName: "LayoutTemplate", hasSubmenu: true, description: "Стиль нижней панели управления плеером" },
   { id: "control_buttons_visibility", label: "Кнопки панели управления", iconName: "Eye", hasSubmenu: true, description: "Настройка видимости кнопок на нижней панели управления" },
   { id: "heatmap", label: "Тепловая карта", iconName: "Flame", hasSubmenu: true, description: "Включение и настройка тепловой карты таймлайна (звук / битрейт)" },
+  { id: "ghosts", label: "Призраки", iconName: "Ghost", hasSubmenu: false, description: "Открыть панель Призраков: как этот фильм смотрели раньше" },
   { id: "settings", label: "Настройки", iconName: "Settings", hasSubmenu: false, description: `Открыть окно настроек ${APP_NAME} (F2)` },
 ];
 
@@ -133,6 +136,8 @@ export function getLocalizedMenuItem(
       return { label: reg.controlBtns, description: reg.controlBtnsDesc };
     case "heatmap":
       return { label: reg.heatmap, description: reg.heatmapDesc };
+    case "ghosts":
+      return { label: ghostsText().name, description: ghostsText().menuHint };
     case "settings":
       return { label: reg.settings, description: reg.settingsDesc };
     default:

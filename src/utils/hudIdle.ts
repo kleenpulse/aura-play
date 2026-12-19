@@ -4,22 +4,24 @@
  * The idle timer (3 s still, or 1.2 s after the pointer leaves the window)
  * used to wait for good whenever any menu was open, so one forgotten track
  * menu kept the whole HUD on screen. Small menus that open from the HUD now
- * close when it hides. Panels the viewer is working in still hold it up.
+ * close when it hides. Panels the viewer is working in still hold it up, and
+ * so does the right-click menu: it is opened on purpose and read at leisure.
  */
 
 /** Menus that open from the HUD and close on a press outside them. */
-export const HUD_MENUS = ".track-popover, .controls-overflow, .context-menu";
+export const HUD_MENUS = ".track-popover, .controls-overflow";
 
-/** Panels the viewer is working in: the HUD stays up while one is open. */
+/** Panels the viewer is working in, and the right-click menu: the HUD stays up while one is open. */
 export const HUD_PANELS =
-  ".modal, .settings-side-panel, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay";
+  ".modal, .settings-side-panel, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay, .context-menu";
 
 /** A drag on the timeline or a glass surface holds the HUD up. */
 const HUD_DRAGS = "[data-liquid-glass-drag], .timeline--dragging";
 
 /**
  * Readies the HUD to hide: closes any open HUD menu and returns true, or
- * returns false when a panel is open or a drag is under way.
+ * returns false when a panel or the right-click menu is open or a drag is
+ * under way.
  */
 export function settleHudForIdle(root: Document = document): boolean {
   if (root.querySelector(HUD_PANELS) || root.querySelector(HUD_DRAGS)) return false;

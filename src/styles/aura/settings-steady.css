@@ -1,0 +1,18 @@
+/* Aura: Settings keeps its size.
+
+   Upstream's dialog is as tall as its content and sits centred between the
+   title bar and the controls. So it grew, shrank and re-centred with every
+   tab and every section opened: the tabs moved out from under the pointer and
+   the footer jumped. Here the dialog's height comes from the window alone
+   (the room between the title bar and the controls, at most 80% of the
+   window), and what does not fit scrolls inside it.
+
+   A cascade layer, so its !important answers upstream's unlayered ones
+   (the narrow-window rule sets height: auto) and upstream's files stay
+   untouched. */
+
+@layer aura-settings-steady {
+  .settings-modal-overlay > .modal--settings {
+    height: min(100%, calc(80vh / var(--ui-scale, 1))) !important;
+  }
+}

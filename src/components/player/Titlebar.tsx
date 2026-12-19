@@ -20,6 +20,7 @@ import {
   getNextTimeFormat,
   TIME_FORMAT_OPTIONS,
 } from "../../utils/timeFormatUtils";
+import { timeFormatName } from "../../utils/strayText";
 
 interface TitlebarProps {
   /** Заголовок окна плеера. */
@@ -99,7 +100,7 @@ export const Titlebar = memo(function Titlebar({ title, mediaTitle, leading }: T
     const option = TIME_FORMAT_OPTIONS.find((opt) => opt.id === nextFormat);
     window.dispatchEvent(
       new CustomEvent("show-osd", {
-        detail: dict.osd.timeFormat(option?.label || nextFormat),
+        detail: dict.osd.timeFormat(timeFormatName(dict, nextFormat, option?.label)),
       })
     );
   }, [timeFormat, dict.osd]);

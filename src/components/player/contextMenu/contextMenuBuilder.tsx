@@ -11,6 +11,7 @@ import {
   Info,
   Settings,
   Camera,
+  Ghost,
   Repeat,
   Shuffle,
   Sparkles,
@@ -50,6 +51,9 @@ import { TIME_POSITION_OPTIONS } from "../../../utils/timePositionUtils";
 import { TIME_FORMAT_OPTIONS } from "../../../utils/timeFormatUtils";
 import { getKeyDisplay } from "../../../utils/hotkeyUtils";
 import { truncateMiddle } from "../../../utils/textUtils";
+import { isMovedBarButton } from "../../../utils/barToMenu";
+import { canOpenGhostsPanel, openGhostsPanel } from "../../../utils/ghostsPanel";
+import { ghostsText } from "../../../utils/ghostsText";
 
 export interface MenuItem {
   id?: string;
@@ -111,6 +115,7 @@ export const STATIC_ICONS = {
   shuffle: <Shuffle size={16} />,
   alwaysOnTop: <Pin size={16} />,
   screenshot: <Camera size={16} />,
+  ghosts: <Ghost size={16} />,
   mediaInfo: <Info size={16} />,
   detailedMediaInfo: <FileText size={16} />,
   presets: <SlidersHorizontal size={16} />,
@@ -149,6 +154,8 @@ export interface ContextMenuBuilderParams {
   selectedSlot: number;
   visibleButtons: Record<string, boolean>;
   hotkeys: Record<string, string[]>;
+  /** Aura: whether the window is pinned on top, shown as a tick on the pin entry. */
+  isPinned?: boolean;
 
   // Колбэки
   onOpenFile?: (filePath?: string) => void;
@@ -238,6 +245,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
     selectedSlot,
     visibleButtons,
     hotkeys,
+    isPinned,
     onOpenFile,
     onShowChapters,
     onShowSubtitlesSearch,
@@ -633,6 +641,8 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
       type: "item",
       icon: STATIC_ICONS.alwaysOnTop,
       label: dict.settings.cmenuUI.alwaysOnTop,
+      active: Boolean(isPinned),
+      indicator: "check",
       action: handleToggleAlwaysOnTop,
     }),
 
@@ -831,7 +841,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
       label: dict.settings.cmenuUI.controlBtns,
       children: [
         { type: "header" as const, label: dict.settings.cmenuUI.groupControlBtns },
-        ...CONTROL_BUTTON_ITEMS.map((btn) => {
+        ...CONTROL_BUTTON_ITEMS.filter((btn) => !isMovedBarButton(btn.id)).map((btn) => {
           const btnLabelMap: Record<string, string> = {
             seekButtons: dict.settings.appearance.visSeekButtons,
             repeat: dict.settings.cmenuUI.repeat,
@@ -914,6 +924,19 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
           action: () => handleSetHeatmapStyle("blocks"),
         },
       ],
+    }),
+
+    // Aura: the Ghosts panel opens from here; its button left the control bar.
+    ghosts: () => ({
+      type: "item",
+      icon: STATIC_ICONS.ghosts,
+      label: ghostsText().name,
+      // The panel is drawn in the control bar, which the mini player and float don't have.
+      disabled: !hasMedia || !canOpenGhostsPanel(),
+      action: () => {
+        openGhostsPanel();
+        handleClose();
+      },
     }),
 
     settings: () => ({
