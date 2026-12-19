@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CLOSE_BUFFER_MS, T_PANEL_MS } from "../../utils/animationUtils";
 import { glassLightFor, startGlassLight, subscribeGlassLight } from "./glassLight";
+import { applyGlassBarFill } from "./barFill";
 import {
   getGlassBlur,
   getGlassDispersion,
@@ -684,6 +685,7 @@ export function LiquidGlassSync({ enabled, visible, videoReady = false, mediaPat
         lastTintRgbApplied = tint.fallbackRgb;
         root.style.setProperty("--glass-tint-rgb", tint.fallbackRgb);
       }
+      applyGlassBarFill(root, tint);
       const viewportW = Math.max(1, window.innerWidth);
       const viewportH = Math.max(1, window.innerHeight);
 
