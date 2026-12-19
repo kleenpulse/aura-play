@@ -63,6 +63,7 @@ When nothing is playing, Aura play opens on a library instead of an empty screen
 
 ### Ways to watch
 
+- **Up next.** A button in the control bar opens the queue as a wheel of picture cards at the right of the film. The card in the middle faces you and the ones above and below turn away. Scroll, and the wheel settles on a card; click a card to play it. The playing film's card shows how much of it is left. The others show their length, how much is left from where you stopped, or that you have watched them.
 - **Elastic time** (`E`). Plays quiet stretches faster and drops back to your own speed just before sound returns. Right-click the button to set the top speed (1.5×, 2×, 2.5× or 3×). The tooltip shows how much time this saves on the current file.
 - **Ghosts** (`G`). Remembers where a film was paused, rewound or skipped, and shows those moments as marks above the timeline the next time you watch it. You can save a viewing as a small file and send it to someone else, and it will line up with their copy of the film. Ghosts is off until you switch it on (right-click the button), and nothing leaves your computer unless you save a file.
 - **Cut files.** A cut is a short list of instructions for one film: which parts to skip, what order to play them in, and notes that appear at set moments. It contains none of the film itself, so you can share it safely and others can play it on their own copy. Press `X` to mark the start and then the end of a skip.

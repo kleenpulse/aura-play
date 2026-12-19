@@ -8,6 +8,8 @@ import { MorphTooltip } from "./controls/MorphTooltip";
 import { ElasticTimeButton } from "./controls/ElasticTimeButton";
 import { GhostsButton } from "./controls/GhostsButton";
 import { CutsButton } from "./controls/CutsButton";
+import { UpNextButton } from "./controls/UpNextButton";
+import { UpNextRail } from "./upnext/UpNextRail";
 import { useTranslation } from "../../i18n/LanguageContext";
 import { showOsd } from "../../hooks/useOsd";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -1051,6 +1053,7 @@ export function PlayerControls({
 
   const renderMoreButton = () => (
     <>
+    <UpNextButton />
     <ElasticTimeButton />
     <GhostsButton />
     <CutsButton />
@@ -1394,6 +1397,7 @@ export function PlayerControls({
   return (
     <ControlsVisibilityContext value={controlsVisible}>
     {controlBarStyle === "cinema" && <CinemaCentreControls />}
+    <UpNextRail />
     <MorphTooltip rootRef={controlsPillRef} enabled={controlsVisible} />
     <div
       className={`player-controls-wrapper ${
