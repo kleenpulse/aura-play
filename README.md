@@ -44,7 +44,7 @@ Most of the code is still upstream's. Aura play's own features live in new files
 - **No lines.** Surfaces are told apart by shade, space and corner radius, not by borders.
 - **A shorter control bar.** Pin on top, screenshot and Ghosts are in the right-click menu, not on the bar. The controls stay on screen for as long as that menu is open.
 - **Motion.** Panels open on springs, the round buttons react when you press them, and the control bar tooltips change shape as they move from one button to the next.
-- **Window size.** The window stays at the size and position you choose. A file with a different shape gets black bars (or the blurred Ambient fill, if it is on), and the window comes back in the same place after a restart. To size the window to each video the way upstream does, choose **Settings → General → Window → Fit each video**.
+- **Window size.** The window stays at the size and position you choose. A file with a different shape gets black bars (or the Room weather fill, if it is on), and the window comes back in the same place after a restart. To size the window to each video the way upstream does, choose **Settings → General → Window → Fit each video**.
 
 ### The library
 
@@ -69,8 +69,9 @@ When nothing is playing, Aura play opens on a library instead of an empty screen
 - **Ghosts** (`G`). Remembers where a film was paused, rewound or skipped, and shows those moments as marks above the timeline the next time you watch it. You can save a viewing as a small file and send it to someone else, and it will line up with their copy of the film. Ghosts is off until you switch it on, with `G` or in its panel (right-click the picture, then **Ghosts**), and nothing leaves your computer unless you save a file.
 - **Cut files.** A cut is a short list of instructions for one film: which parts to skip, what order to play them in, and notes that appear at set moments. It contains none of the film itself, so you can share it safely and others can play it on their own copy. Press `X` to mark the start and then the end of a skip.
 - **Living subtitles** (`Shift+V`). The captions follow the sound. A whispered line is drawn smaller and a shouted one larger. A sound caption such as `[door slams]` appears on the side the sound comes from. When the subtitle track names its speakers, each one gets one of six colours. It works with text subtitle tracks. Tracks that place their own lines, such as signs and karaoke, and picture-based subtitles are shown as usual. It is off until you switch it on, with `Shift+V` or under **Subtitles** in the right-click menu.
+- **Room weather** (`B`). Fills the black bars around the picture with a soft, faded continuation of its colours. A brightness setting keeps the bars from competing with the film. It is off until you switch it on.
 
-Elastic time, Ghosts, Cut files and Living subtitles all work offline. Ghosts and Cut files recognise a film by its content, not its file name. When a shared file is opened on a different copy of the film, it is lined up by comparing the audio of the two copies. If the copies don't match, the file is refused.
+Elastic time, Ghosts, Cut files, Living subtitles and Room weather all work offline. Ghosts and Cut files recognise a film by its content, not its file name. When a shared file is opened on a different copy of the film, it is lined up by comparing the audio of the two copies. If the copies don't match, the file is refused.
 
 ## What comes from L-MPV
 
@@ -102,7 +103,7 @@ You can change every shortcut in **Settings → Hotkeys**.
 | Subtitle browser | `Ctrl+F` |
 | Cycle audio / subtitle track | `A` / `V` |
 | Speed down / up / reset | `[` / `]` / `Backspace` |
-| Ambient blur in the black bars | `B` |
+| **Room weather** in the black bars | `B` |
 | Screenshot | `S` |
 | Stats overlay / MediaInfo | `I` / `Shift+F10` |
 | Settings | `F2` |
