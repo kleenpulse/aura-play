@@ -8,6 +8,7 @@ import { MorphTooltip } from "./controls/MorphTooltip";
 import { ElasticTimeButton } from "./controls/ElasticTimeButton";
 import { GhostsPanelHost } from "./controls/GhostsPanel";
 import { isMovedBarButton } from "../../utils/barToMenu";
+import { timeFormatName } from "../../utils/strayText";
 import { CutsButton } from "./controls/CutsButton";
 import { UpNextButton } from "./controls/UpNextButton";
 import { UpNextRail } from "./upnext/UpNextRail";
@@ -219,7 +220,7 @@ export function PlayerControls({
     setTimeFormat(nextFormat);
     saveTimeFormat(nextFormat);
     const option = TIME_FORMAT_OPTIONS.find((opt) => opt.id === nextFormat);
-    showOsd(dict.osd.timeFormat(option?.label || nextFormat));
+    showOsd(dict.osd.timeFormat(timeFormatName(dict, nextFormat, option?.label)));
   }, [timeFormat, dict]);
 
   // Синхронизация локальных настроек плеера (не зависит от активных поповеров)
