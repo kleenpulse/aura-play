@@ -162,35 +162,6 @@
   width: 100%;
 }
 
-/* The key field with its button beside it. */
-.previously-popover__key {
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  padding: 0 0 4px;
-}
-
-.previously-popover__key .bar-panel__field {
-  flex: 1;
-  margin-top: 0;
-}
-
-.previously-popover .previously-popover__save {
-  flex: none;
-  width: auto;
-  padding-inline: 14px;
-  background: var(--hover-veil-float);
-}
-
-.previously-popover .previously-popover__save:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.previously-popover__problem {
-  color: var(--danger-text);
-}
-
 html.no-animations .previously-offer,
 html.no-animations .previously-card,
 html.no-animations .previously-card__note {

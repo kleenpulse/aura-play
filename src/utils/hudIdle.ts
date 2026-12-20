@@ -6,6 +6,7 @@
  * menu kept the whole HUD on screen. Small menus that open from the HUD now
  * close when it hides. Panels the viewer is working in still hold it up, and
  * so does the right-click menu: it is opened on purpose and read at leisure.
+ * A bar panel that is typed in and read (Ask the film) marks itself as held.
  */
 
 /** Menus that open from the HUD and close on a press outside them. */
@@ -13,7 +14,7 @@ export const HUD_MENUS = ".track-popover, .controls-overflow";
 
 /** Panels the viewer is working in, and the right-click menu: the HUD stays up while one is open. */
 export const HUD_PANELS =
-  ".modal, .settings-side-panel, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay, .context-menu";
+  ".modal, .settings-side-panel, .playlist-drawer, .chapters-modal-overlay, .subtitles-modal-overlay, .context-menu, .bar-panel--held";
 
 /** A drag on the timeline or a glass surface holds the HUD up. */
 const HUD_DRAGS = "[data-liquid-glass-drag], .timeline--dragging";

@@ -23,6 +23,7 @@ import { toggleOracle } from "./utils/oracle";
 import { OracleVeil } from "./components/player/OracleVeil";
 import { OracleHint } from "./components/player/OracleHint";
 import { recapNow } from "./utils/previously";
+import { toggleAskFilmPanel } from "./utils/askFilmPanel";
 import { PreviouslyNote } from "./components/player/PreviouslyNote";
 import { LivingSubtitles } from "./components/player/LivingSubtitles";
 import { toggleGhosts } from "./utils/ghosts";
@@ -1012,6 +1013,9 @@ function App() {
         break;
       case "recapStory":
         recapNow();
+        break;
+      case "askFilm":
+        toggleAskFilmPanel();
         break;
       case "cutMark":
         void cutMark();

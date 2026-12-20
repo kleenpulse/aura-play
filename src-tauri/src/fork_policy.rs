@@ -36,26 +36,28 @@ pub const INFERENCE_SOURCES: &str = include_str!("../../scripts/inference-v1-sou
 
 /// The one outside service a film's text may be sent to: the language model
 /// behind Previously, which picks the moments of a recap from the subtitle
-/// lines of the part already watched. `None` turns the request off; nothing
-/// else in the player sends what is being watched anywhere.
+/// lines of the part already watched, and behind Ask the film, which answers
+/// a viewer's question from those lines. `None` turns both off; nothing else
+/// in the player sends what is being watched anywhere.
 ///
-/// The request is made only when the viewer asks for a recap and has given a
-/// key for the service. See `commands/previously.rs` for what it carries.
-pub const RECAP_SERVICE_URL: Option<&str> = Some("https://api.subq.ai");
+/// A request is made only when the viewer asks for a recap or an answer and
+/// has given a key for the service. See `commands/subq.rs` for what it
+/// carries; that module is the only one that makes it.
+pub const LANGUAGE_MODEL_URL: Option<&str> = Some("https://api.subq.ai");
 
 /// Error codes the interface maps to a translated message.
 pub const UPDATES_DISABLED: &str = "UPDATES_DISABLED";
 pub const UPSCALE_DOWNLOADS_DISABLED: &str = "UPSCALE_DOWNLOADS_DISABLED";
-pub const RECAP_SERVICE_OFF: &str = "RECAP_SERVICE_OFF";
+pub const LANGUAGE_MODEL_OFF: &str = "LANGUAGE_MODEL_OFF";
 
 /// The repository updates come from, or the "updates are off" error.
 pub fn update_repo() -> Result<&'static str, String> {
     UPDATE_REPO.ok_or_else(|| UPDATES_DISABLED.to_string())
 }
 
-/// The service recaps are asked from, or the "recaps are off" error.
-pub fn recap_service() -> Result<&'static str, String> {
-    RECAP_SERVICE_URL.ok_or_else(|| RECAP_SERVICE_OFF.to_string())
+/// The service the language model is asked at, or the "switched off in this build" error.
+pub fn language_model() -> Result<&'static str, String> {
+    LANGUAGE_MODEL_URL.ok_or_else(|| LANGUAGE_MODEL_OFF.to_string())
 }
 
 /// Download URL of one archive on the inference release.
@@ -106,11 +108,22 @@ mod tests {
     }
 
     #[test]
-    fn recaps_are_asked_from_one_encrypted_host_named_only_here() {
-        assert_eq!(recap_service(), Ok("https://api.subq.ai"));
-        let previously = include_str!("commands/previously.rs");
-        assert_eq!(previously.matches("fork_policy::recap_service()").count(), 1);
-        assert!(!previously.contains("https://"), "the recap module names a host of its own");
+    fn a_films_text_goes_to_one_encrypted_host_named_only_here() {
+        assert_eq!(language_model(), Ok("https://api.subq.ai"));
+        // One module asks for the host, once, and makes the request.
+        let subq = include_str!("commands/subq.rs");
+        assert_eq!(subq.matches("fork_policy::language_model()").count(), 1);
+        assert!(!subq.contains("https://"), "the request module names a host of its own");
+        // The features that use it have no way out of their own.
+        for (name, source) in [
+            ("previously.rs", include_str!("commands/previously.rs")),
+            ("ask_film.rs", include_str!("commands/ask_film.rs")),
+        ] {
+            assert!(!source.contains("https://"), "{name} names a host of its own");
+            assert!(!source.contains("reqwest"), "{name} makes a request of its own");
+            assert!(!source.contains("fork_policy"), "{name} reads the policy itself");
+            assert_eq!(source.matches("subq::service()").count(), 1, "{name}");
+        }
     }
 
     #[test]

@@ -11,6 +11,7 @@ import { APP_NAME } from "./auraName";
 import { ghostsText } from "./ghostsText";
 import { oracleText } from "./oracleText";
 import { previouslyText } from "./previouslyText";
+import { askFilmText } from "./askFilmText";
 
 /** Уникальный идентификатор пункта меню. */
 export type MenuItemId =
@@ -38,6 +39,7 @@ export type MenuItemId =
   | "ghosts"
   | "oracle"
   | "previously"
+  | "ask_film"
   | "settings";
 
 /** Статический дескриптор пункта меню для конфигуратора. */
@@ -75,6 +77,7 @@ export const MENU_ITEM_REGISTRY: MenuItemDescriptor[] = [
   { id: "ghosts", label: "Призраки", iconName: "Ghost", hasSubmenu: false, description: "Открыть панель Призраков: как этот фильм смотрели раньше" },
   { id: "oracle", label: "Оракул", iconName: "Telescope", hasSubmenu: false, description: "Смотрит фильм наперёд и смягчает участки с частыми вспышками" },
   { id: "previously", label: "Ранее", iconName: "History", hasSubmenu: false, description: "Открывает панель «Ранее»: пересказ сюжета, когда вы возвращаетесь к фильму" },
+  { id: "ask_film", label: "Спросить фильм", iconName: "MessageCircleQuestion", hasSubmenu: false, description: "Открывает «Спросить фильм»: вопрос о сюжете, ответ по субтитрам" },
   { id: "settings", label: "Настройки", iconName: "Settings", hasSubmenu: false, description: `Открыть окно настроек ${APP_NAME} (F2)` },
 ];
 
@@ -148,6 +151,8 @@ export function getLocalizedMenuItem(
       return { label: oracleText().name, description: oracleText().menuHint };
     case "previously":
       return { label: previouslyText().name, description: previouslyText().menuHint };
+    case "ask_film":
+      return { label: askFilmText().name, description: askFilmText().menuHint };
     case "settings":
       return { label: reg.settings, description: reg.settingsDesc };
     default:
