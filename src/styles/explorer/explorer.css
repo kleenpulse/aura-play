@@ -545,6 +545,12 @@ html[data-explorer="open"] .titlebar::before {
   cursor: pointer;
   content-visibility: auto;
   contain-intrinsic-size: auto 200px;
+  /* content-visibility clips paint to the tile's box, rounded corners and all,
+     and the caption's first glyph sits in the bottom left one: at a large
+     corner radius the curve cut it off. The clip is let out past the curve.
+     A corner of radius r needs about 0.42 r; the roundest setting gives 42px.
+     A fixed length, because the WebView takes no calc() here. */
+  overflow-clip-margin: 18px;
 }
 
 .explorer-tile:focus-visible,

@@ -10,7 +10,7 @@ const { baseName, bytes, folderLabels, clock, createBatcher, isAudioPath, isResu
   "../src/utils/library"
 );
 const { LIBRARY_TEXT } = await import("../src/utils/libraryText");
-const { parseRoute, routeKey } = await import("../src/hooks/useExplorer");
+const { isAbove, parseRoute, routeKey } = await import("../src/hooks/useExplorer");
 
 const folder = (path: string) => ({ path, name: baseName(path), missing: false });
 const entry = (name: string, kind: "directory" | "video" = "video") => ({ name, path: `D:\\Films\\${name}`, kind, size: 0, modified: 0 });
@@ -62,6 +62,29 @@ describe("library folders", () => {
       expect(parseRoute(routeKey(route))).toEqual(route);
     }
     expect(parseRoute("aura:section:drives")).toEqual({ kind: "home" });
+  });
+
+  test("going up is to the section's page or to a folder the place sits inside", () => {
+    const videos = { kind: "section", section: "videos" } as const;
+    const music = { kind: "section", section: "music" } as const;
+    const show = { kind: "folder", section: "videos", path: "D:\\Films\\Show" } as const;
+    const season = { kind: "folder", section: "videos", path: "D:\\Films\\Show\\Season 1" } as const;
+    expect(isAbove(videos, show)).toBe(true);
+    expect(isAbove(videos, season)).toBe(true);
+    expect(isAbove(show, season)).toBe(true);
+    // Windows paths are told apart without regard to case or slash.
+    expect(isAbove({ kind: "folder", section: "videos", path: "d:/films/show/" }, season)).toBe(true);
+
+    // Down, sideways, the same place, another section, and Home are not up.
+    expect(isAbove(season, show)).toBe(false);
+    expect(isAbove(show, show)).toBe(false);
+    expect(isAbove({ kind: "folder", section: "videos", path: "D:\\Films\\Sho" }, show)).toBe(false);
+    expect(isAbove({ kind: "folder", section: "videos", path: "D:\\Films\\Other" }, season)).toBe(false);
+    expect(isAbove(music, show)).toBe(false);
+    expect(isAbove({ kind: "home" }, show)).toBe(false);
+    expect(isAbove(videos, { kind: "home" })).toBe(false);
+    expect(isAbove(videos, music)).toBe(false);
+    expect(isAbove(videos, videos)).toBe(false);
   });
 });
 

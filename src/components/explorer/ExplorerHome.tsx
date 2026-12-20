@@ -13,7 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "../../i18n/LanguageContext";
-import { useExplorerNav } from "../../hooks/useExplorer";
+import { routeKey, useExplorerNav } from "../../hooks/useExplorer";
+import { useScrollMemory } from "../../hooks/useScrollMemory";
 import { useWatchHistory } from "../../hooks/useWatchHistory";
 import { showOsd } from "../../hooks/useOsd";
 import {
@@ -219,8 +220,15 @@ export function ExplorerHome({
     setSelection([]);
     anchor.current = null;
     setMenu(null);
-    scroller.current?.scrollTo({ top: 0 });
   }, [route, tab]);
+
+  // Back, forward and up open a place where it was left; anything opened afresh starts at the top.
+  useScrollMemory(scroller, {
+    place: route.kind === "section" ? `${routeKey(route)}#${tab}` : routeKey(route),
+    count: nav.visit.count,
+    returning: nav.visit.returning,
+    ready: !loading,
+  });
 
   /** The section a folder belongs to: the one on screen, else the one whose folder holds it. */
   const sectionFor = useCallback(

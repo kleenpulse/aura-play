@@ -126,6 +126,15 @@ export function routeKey(route: ExplorerRoute): string {
   return `${FOLDER}${route.section}|${route.path}`;
 }
 
+/** Whether `to` is on the way up from `from`: its section's page, or a folder it sits inside. */
+export function isAbove(to: ExplorerRoute, from: ExplorerRoute): boolean {
+  if (from.kind !== "folder" || to.kind === "home" || to.section !== from.section) return false;
+  if (to.kind === "section") return true;
+  const base = pathKey(to.path);
+  const here = pathKey(from.path);
+  return here !== base && here.startsWith(base.endsWith("/") ? base : `${base}/`);
+}
+
 export function parseRoute(key: string): ExplorerRoute {
   if (key.startsWith(SECTION)) {
     const section = key.slice(SECTION.length);
@@ -153,6 +162,12 @@ export function useExplorerNav(active: boolean) {
   /** Goes up on every refresh, so pages that read their own data read again. */
   const [version, setVersion] = useState(0);
   const [navigation, setNavigation] = useState({ canGoBack: false, canGoForward: false });
+  /**
+   * Counts arrivals (a refresh is not one). `returning` says the place was
+   * come back to, by the history or by going up, so the page opens where it
+   * was left; anything opened afresh starts at its top.
+   */
+  const [visit, setVisit] = useState({ count: 0, returning: false });
   const history = useRef<ExplorerHistory>({ paths: [], index: -1 });
   const pendingIndex = useRef<number | null>(null);
   const request = useRef(0);
@@ -161,6 +176,11 @@ export function useExplorerNav(active: boolean) {
   const location = useRef<string>(HOME);
 
   const commit = useCallback((where: string, move: ExplorerHistoryMove) => {
+    const from = location.current;
+    if (move.kind !== "refresh") {
+      const returning = move.kind === "traverse" || isAbove(parseRoute(where), parseRoute(from));
+      setVisit((last) => ({ count: last.count + 1, returning }));
+    }
     history.current = commitExplorerHistory(history.current, where, move);
     location.current = where;
     setNavigation({
@@ -228,5 +248,5 @@ export function useExplorerNav(active: boolean) {
     return bindExplorerHistoryMouse(window, (direction) => void traverse(direction));
   }, [active, traverse]);
 
-  return { route, listing, loading, error, version, go, back, forward, refresh, ...navigation };
+  return { route, listing, loading, error, version, visit, go, back, forward, refresh, ...navigation };
 }
