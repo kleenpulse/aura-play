@@ -103,7 +103,7 @@ You can change every shortcut in **Settings → Hotkeys**.
 | Open a file | `Ctrl+O` |
 | Playlist and Explorer panel | `L` / `P` |
 | Next file | `PageDown` |
-| Previous file. Once 10% of a film or song has played, it first **starts it again**; press again for the previous file (the share and the switch are in Settings, General, Playback) | `PageUp` |
+| Previous file. Once 10% of a film or song has played, it first **starts it again**; press again for the previous file, and again within 3 seconds to keep going back (the share and the switch are in Settings, General, Playback) | `PageUp` |
 | Chapters | `C` |
 | Subtitle browser | `Ctrl+F` |
 | Cycle audio / subtitle track | `A` / `V` |

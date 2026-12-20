@@ -1,6 +1,6 @@
 // "Previous": when it starts the film again and when it goes to the previous
 // file, what the viewer can set, and that every way to ask for it follows the rule.
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { Glob } from "bun";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,6 +33,7 @@ const {
   DEFAULT_PERCENT,
   MAX_PERCENT,
   MIN_PERCENT,
+  WALK_BACK_MS,
   cleanPercent,
   getPreviousRestart,
   goPrevious,
@@ -48,8 +49,12 @@ const globals = globalThis as { window?: unknown; localStorage?: unknown };
 const had = { window: "window" in globals, localStorage: "localStorage" in globals };
 const real = { window: globals.window, localStorage: globals.localStorage };
 const stored = new Map<string, string>();
+/** The page's clock, moved by hand. */
+let now = 1000;
+let clock: ReturnType<typeof spyOn> | undefined;
 
 beforeAll(() => {
+  clock = spyOn(performance, "now").mockImplementation(() => now);
   // There is no browser here: the setting is kept in a map and events are written down.
   globals.localStorage = {
     getItem: (key: string) => stored.get(key) ?? null,
@@ -65,6 +70,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  clock?.mockRestore();
   if (had.window) globals.window = real.window;
   else delete globals.window;
   if (had.localStorage) globals.localStorage = real.localStorage;
@@ -72,6 +78,8 @@ afterAll(() => {
 });
 
 beforeEach(() => {
+  // Long past any walk back an earlier test began.
+  now += 10 * WALK_BACK_MS;
   stored.clear();
   commands.length = 0;
   shown.length = 0;
@@ -207,7 +215,9 @@ describe("pressing previous", () => {
     await goPrevious();
     expect(names()).toEqual(["get_playback_state", "playlist_prev"]);
 
+    // Later, in another film: the walk back that jump began is over.
     commands.length = 0;
+    now += WALK_BACK_MS + 1;
     film = { position: 3700, duration: 7200 };
     await goPrevious();
     expect(names()).toEqual(["get_playback_state", "seek_absolute"]);
@@ -223,6 +233,89 @@ describe("pressing previous", () => {
     film = { position: 10, duration: 7200 };
     refusePrevious = true;
     await expect(goPrevious()).rejects.toBe("no previous file");
+  });
+});
+
+describe("walking back through files", () => {
+  /** A film left past the share: where a previous file would open again. */
+  const LEFT_AT_HALF = { position: 3600, duration: 7200 };
+
+  test("a press soon after a jump goes back again, though the new file opened past the share", async () => {
+    film = { position: 60, duration: 7200 };
+    await goPrevious();
+    film = LEFT_AT_HALF;
+    now += 1500;
+    await goPrevious();
+    expect(names()).toEqual(["get_playback_state", "playlist_prev", "playlist_prev"]);
+    expect(shown).toEqual([]);
+  });
+
+  test("each jump gives the next press the same time", async () => {
+    film = { position: 60, duration: 7200 };
+    await goPrevious();
+    film = LEFT_AT_HALF;
+    for (let press = 0; press < 3; press++) {
+      now += WALK_BACK_MS - 500;
+      await goPrevious();
+    }
+    expect(names().filter((name) => name === "playlist_prev")).toHaveLength(4);
+    expect(names()).not.toContain("seek_absolute");
+  });
+
+  test("the time runs to its last millisecond, and then the share rules again", async () => {
+    film = { position: 60, duration: 7200 };
+    await goPrevious();
+    film = LEFT_AT_HALF;
+    now += WALK_BACK_MS;
+    await goPrevious();
+    expect(names()).toEqual(["get_playback_state", "playlist_prev", "playlist_prev"]);
+
+    commands.length = 0;
+    now += WALK_BACK_MS + 1;
+    await goPrevious();
+    expect(names()).toEqual(["get_playback_state", "seek_absolute"]);
+    expect(shown).toEqual([previousRestartText().restarted]);
+  });
+
+  test("restart, back, back: three quick presses from deep in a film", async () => {
+    film = LEFT_AT_HALF;
+    await goPrevious();
+    film = { position: 0.8, duration: 7200 };
+    now += 900;
+    await goPrevious();
+    film = LEFT_AT_HALF;
+    now += 900;
+    await goPrevious();
+    expect(names()).toEqual(["get_playback_state", "seek_absolute", "get_playback_state", "playlist_prev", "playlist_prev"]);
+  });
+
+  test("a restart starts no walk: a press soon after it still looks at the film", async () => {
+    film = LEFT_AT_HALF;
+    await goPrevious();
+    now += 500;
+    await goPrevious();
+    expect(names()).toEqual(["get_playback_state", "seek_absolute", "get_playback_state", "seek_absolute"]);
+  });
+
+  test("a refused jump starts no walk", async () => {
+    film = { position: 60, duration: 7200 };
+    refusePrevious = true;
+    await expect(goPrevious()).rejects.toBe("no previous file");
+    refusePrevious = false;
+    commands.length = 0;
+    film = LEFT_AT_HALF;
+    now += 500;
+    await goPrevious();
+    expect(names()).toEqual(["get_playback_state", "seek_absolute"]);
+  });
+
+  test("with the rule off there is nothing to walk past", async () => {
+    setPreviousRestart({ enabled: false, percent: 10 });
+    film = LEFT_AT_HALF;
+    await goPrevious();
+    now += 500;
+    await goPrevious();
+    expect(names()).toEqual(["playlist_prev", "playlist_prev"]);
   });
 });
 
