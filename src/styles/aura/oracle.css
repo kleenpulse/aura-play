@@ -1,6 +1,7 @@
 /*
- * Aura, The Oracle: the layer that softens a stretch of rapid flashing.
- * It is a flat grey over the picture only, so the bars stay black.
+ * Aura, The Oracle: the layer that softens a stretch of rapid flashing, a flat
+ * grey over the picture only, so the bars stay black; and the note that a
+ * scene may follow the credits.
  */
 
 .oracle-veil {
@@ -54,4 +55,91 @@
 .oracle-veil--on .oracle-veil__label {
   opacity: 1;
   transition: opacity 240ms ease-out;
+}
+
+/*
+ * The note that a scene may follow the credits. It sits at the lower left of
+ * the player's area, above the control bar when that is up, and only its
+ * button takes the pointer.
+ */
+.oracle-hint {
+  position: absolute;
+  left: 16px;
+  bottom: 24px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.58);
+  color: rgba(255, 255, 255, 0.86);
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  translate: 0 6px;
+  pointer-events: none;
+  user-select: none;
+  transition:
+    opacity 400ms ease-out,
+    translate 400ms ease-out,
+    bottom 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.oracle-hint--on {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.oracle-hint--lifted {
+  bottom: 104px;
+}
+
+.oracle-hint__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oracle-hint__go {
+  flex: none;
+  appearance: none;
+  margin: 0;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgb(255, 255, 255);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease-out;
+}
+
+.oracle-hint--on .oracle-hint__go {
+  pointer-events: auto;
+}
+
+.oracle-hint__go:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* Focus is shown by the fill, not by a ring. */
+.oracle-hint__go:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.34);
+}
+
+html.no-animations .oracle-hint {
+  translate: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oracle-hint {
+    translate: none;
+    transition: none;
+  }
 }

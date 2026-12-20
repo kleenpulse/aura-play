@@ -218,7 +218,7 @@ impl FlashDetector {
 }
 
 /// Finds the file and the FFmpeg stream index behind the video track that is playing.
-fn resolve_video(mpv: &MpvManager, path: &str) -> Result<(PathBuf, i64), String> {
+pub(super) fn resolve_video(mpv: &MpvManager, path: &str) -> Result<(PathBuf, i64), String> {
     let playing = mpv.get_property_string("path").unwrap_or_default();
     if !same_path(&playing, path) {
         return Err("TaskCancelled".into());

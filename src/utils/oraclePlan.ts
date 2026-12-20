@@ -6,6 +6,10 @@
  * rapid flashing it found in each. The look-ahead keeps a few minutes in
  * front of the playhead read, and the picture is softened from a moment
  * before a stretch to a moment after it.
+ *
+ * The backend also reads the end of the film once, for its credits and for
+ * picture that comes back after them. While the credits roll, the viewer is
+ * told that a scene may follow.
  */
 
 /** A stretch of rapid flashing, in seconds of the film. */
@@ -132,4 +136,44 @@ export function pictureBox(
     width: (width / layout.w) * 100,
     height: (height / layout.h) * 100,
   };
+}
+
+/** What the end of a film holds: where its credits start, and the picture that comes back after. */
+export interface CreditsFinding {
+  creditsStart: number;
+  /** Scenes after the credits started, oldest first, in seconds of the film. */
+  scenes: readonly FlashRange[];
+}
+
+/** A scene this close is as good as on screen: nothing more is said about it. */
+export const SCENE_NEAR_SEC = 3;
+/** How long the hint stays up, on the viewer's clock. */
+export const HINT_SEC = 15;
+/** A jump lands this long before the scene, so its first moment is not lost. */
+export const JUMP_BEFORE_SEC = 1;
+/** With this much of the film left or less, its end is read at once: the longest tail and a minute. */
+export const CREDITS_URGENT_WITHIN_SEC = 960;
+
+/**
+ * The scene the viewer would miss by leaving at `time`: the next one, while
+ * the credits roll. Before the credits and during a scene there is none.
+ */
+export function sceneAhead(finding: CreditsFinding | null, time: number): FlashRange | null {
+  if (!finding || !(time >= finding.creditsStart)) return null;
+  for (const scene of finding.scenes) {
+    // While a scene plays, the next one waits for the credits to come back.
+    if (time >= scene[0] - SCENE_NEAR_SEC && time < scene[1]) return null;
+    if (scene[0] > time) return scene;
+  }
+  return null;
+}
+
+/** Where a jump to a scene lands. */
+export function jumpTarget(sceneStart: number): number {
+  return Math.max(0, sceneStart - JUMP_BEFORE_SEC);
+}
+
+/** The end of the film is near enough that reading it cannot wait in the background. */
+export function creditsUrgent(position: number, duration: number): boolean {
+  return duration > 0 && duration - position <= CREDITS_URGENT_WITHIN_SEC;
 }

@@ -161,6 +161,7 @@ pub fn run() {
         .manage(commands::ElasticTaskManager::default())
         .manage(commands::LivingSubsTaskManager::default())
         .manage(commands::OracleTaskManager::default())
+        .manage(commands::OracleCreditsTaskManager::default())
         .manage(commands::LiveVideoBitrateService::default())
         .manage(commands::ThumbnailService::default())
         .manage(liquid_glass::LiquidGlass::default())
@@ -326,6 +327,8 @@ pub fn run() {
             commands::set_living_subs_takeover,
             commands::scan_flashes,
             commands::cancel_flash_scan,
+            commands::scan_credits,
+            commands::cancel_credits_scan,
             commands::ghost_open,
             commands::ghost_save_session,
             commands::ghost_add_guest,
