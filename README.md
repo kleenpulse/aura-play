@@ -42,7 +42,7 @@ Most of the code is still upstream's. Aura play's own features live in new files
 - **Scrub lens.** When you hold the knob on the cinema scrub line, it opens into a glass lens.
 - **OLED black by default.** The default theme is true black, and an accent colour picks out the active controls. All of L-MPV's other themes are still in Settings.
 - **No lines.** Surfaces are told apart by shade, space and corner radius, not by borders.
-- **A shorter control bar.** Pin on top, screenshot and Ghosts are in the right-click menu, not on the bar. The controls stay on screen for as long as that menu is open.
+- **A shorter control bar.** Pin on top, screenshot, MediaInfo and Ghosts are in the right-click menu, not on the bar. The controls stay on screen for as long as that menu is open.
 - **Motion.** Panels open on springs, the round buttons react when you press them, and the control bar tooltips change shape as they move from one button to the next.
 - **Window size.** The window stays at the size and position you choose. A file with a different shape gets black bars (or the Room weather fill, if it is on), and the window comes back in the same place after a restart. To size the window to each video the way upstream does, choose **Settings → General → Window → Fit each video**.
 
