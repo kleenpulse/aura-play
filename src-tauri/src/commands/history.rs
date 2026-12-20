@@ -221,6 +221,8 @@ pub fn update_history_position(
     if position == 0.0 && duration <= 0.0 {
         return;
     }
+    // Aura: while a recap plays, the entry keeps the place the viewer left off at.
+    let position = super::previously::held_position(path).unwrap_or(position);
     use std::time::{SystemTime, UNIX_EPOCH};
     let observed_time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     let now = observed_time.as_secs();
@@ -427,6 +429,8 @@ pub fn apply_resume_start_exact(
         Some(pos) => (pos, pos >= 0.2),
         None => {
             sync_history_from_disk();
+            // Aura: Previously wants to know how long the viewer was away from this film.
+            super::previously::note_return(path);
             let key = normalize_history_path(path);
             let pos = get_history_map()
                 .lock()

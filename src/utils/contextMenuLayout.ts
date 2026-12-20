@@ -35,6 +35,7 @@ export const DEFAULT_LAYOUT: LayoutEntry[] = [
   { type: "item", id: "chapters" },
   { type: "item", id: "ghosts" },
   { type: "item", id: "oracle" },
+  { type: "item", id: "previously" },
   { type: "divider" },
   { type: "item", id: "always_on_top" },
   { type: "item", id: "control_buttons_visibility" },

@@ -14,6 +14,7 @@ import {
   Camera,
   Ghost,
   Telescope,
+  History,
   Repeat,
   Shuffle,
   Sparkles,
@@ -60,6 +61,8 @@ import { isLivingSubsEnabled, toggleLivingSubs } from "../../../utils/livingSubs
 import { livingSubsText } from "../../../utils/livingSubsText";
 import { isOracleEnabled, toggleOracle } from "../../../utils/oracle";
 import { oracleText } from "../../../utils/oracleText";
+import { canOpenPreviouslyPanel, openPreviouslyPanel } from "../../../utils/previouslyPanel";
+import { previouslyText } from "../../../utils/previouslyText";
 
 export interface MenuItem {
   id?: string;
@@ -124,6 +127,7 @@ export const STATIC_ICONS = {
   screenshot: <Camera size={16} />,
   ghosts: <Ghost size={16} />,
   oracle: <Telescope size={16} />,
+  previously: <History size={16} />,
   mediaInfo: <Info size={16} />,
   detailedMediaInfo: <FileText size={16} />,
   presets: <SlidersHorizontal size={16} />,
@@ -963,6 +967,19 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
       indicator: "check",
       action: () => {
         toggleOracle();
+        handleClose();
+      },
+    }),
+
+    // Aura: the Previously panel opens from here.
+    previously: () => ({
+      type: "item",
+      icon: STATIC_ICONS.previously,
+      label: previouslyText().name,
+      // The panel is drawn in the control bar, which the mini player and float don't have.
+      disabled: !canOpenPreviouslyPanel(),
+      action: () => {
+        openPreviouslyPanel();
         handleClose();
       },
     }),

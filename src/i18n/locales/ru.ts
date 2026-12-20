@@ -1026,6 +1026,7 @@ export const ru: TranslationDict = {
         toggleElasticTime: "Эластичное время (выкл / вкл)",
         toggleGhosts: "Призраки (выкл / вкл)",
         toggleOracle: "Оракул (выкл / вкл)",
+        recapStory: "Ранее: напомнить сюжет / пропустить пересказ",
         toggleLivingSubs: "Живые субтитры (выкл / вкл)",
         cutMark: "Монтажные файлы: начать пропуск / закончить здесь",
         miniPlayer: "Мини-плеер и медиатека / полный плеер",

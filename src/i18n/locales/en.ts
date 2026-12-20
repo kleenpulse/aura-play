@@ -1022,6 +1022,7 @@ export const en: TranslationDict = {
         toggleElasticTime: "Elastic time (off / on)",
         toggleGhosts: "Ghosts (off / on)",
         toggleOracle: "The Oracle (off / on)",
+        recapStory: "Previously: recap the story so far / skip the recap",
         toggleLivingSubs: "Living subtitles (off / on)",
         cutMark: "Cut files: start a skip / end it here",
         miniPlayer: "Mini player and library / full player",

@@ -10,6 +10,7 @@ import type { TranslationDict } from "../i18n/types";
 import { APP_NAME } from "./auraName";
 import { ghostsText } from "./ghostsText";
 import { oracleText } from "./oracleText";
+import { previouslyText } from "./previouslyText";
 
 /** Уникальный идентификатор пункта меню. */
 export type MenuItemId =
@@ -36,6 +37,7 @@ export type MenuItemId =
   | "heatmap"
   | "ghosts"
   | "oracle"
+  | "previously"
   | "settings";
 
 /** Статический дескриптор пункта меню для конфигуратора. */
@@ -72,6 +74,7 @@ export const MENU_ITEM_REGISTRY: MenuItemDescriptor[] = [
   { id: "heatmap", label: "Тепловая карта", iconName: "Flame", hasSubmenu: true, description: "Включение и настройка тепловой карты таймлайна (звук / битрейт)" },
   { id: "ghosts", label: "Призраки", iconName: "Ghost", hasSubmenu: false, description: "Открыть панель Призраков: как этот фильм смотрели раньше" },
   { id: "oracle", label: "Оракул", iconName: "Telescope", hasSubmenu: false, description: "Смотрит фильм наперёд и смягчает участки с частыми вспышками" },
+  { id: "previously", label: "Ранее", iconName: "History", hasSubmenu: false, description: "Открывает панель «Ранее»: пересказ сюжета, когда вы возвращаетесь к фильму" },
   { id: "settings", label: "Настройки", iconName: "Settings", hasSubmenu: false, description: `Открыть окно настроек ${APP_NAME} (F2)` },
 ];
 
@@ -143,6 +146,8 @@ export function getLocalizedMenuItem(
       return { label: ghostsText().name, description: ghostsText().menuHint };
     case "oracle":
       return { label: oracleText().name, description: oracleText().menuHint };
+    case "previously":
+      return { label: previouslyText().name, description: previouslyText().menuHint };
     case "settings":
       return { label: reg.settings, description: reg.settingsDesc };
     default:

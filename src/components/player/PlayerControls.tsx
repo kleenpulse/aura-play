@@ -7,6 +7,7 @@ import { ControlsVisibilityContext } from "./controls/ControlsVisibilityContext"
 import { MorphTooltip } from "./controls/MorphTooltip";
 import { ElasticTimeButton } from "./controls/ElasticTimeButton";
 import { GhostsPanelHost } from "./controls/GhostsPanel";
+import { PreviouslyPanelHost } from "./controls/PreviouslyPanel";
 import { isMovedBarButton } from "../../utils/barToMenu";
 import { timeFormatName } from "../../utils/strayText";
 import { CutsButton } from "./controls/CutsButton";
@@ -1059,6 +1060,7 @@ export function PlayerControls({
     <UpNextButton />
     <ElasticTimeButton />
     <GhostsPanelHost />
+    <PreviouslyPanelHost />
     <CutsButton />
     <button
       key="more"
