@@ -11,13 +11,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Pause, PictureInPicture2, Play, SkipBack, SkipForward } from "lucide-react";
 import { usePlayerProgress } from "../../../contexts/PlayerStateContext";
+import { createClickPair } from "../../../utils/clickPair";
 import { clock, stem } from "../../../utils/library";
 import { exitFloat, floatKeyHint, toggleFloat } from "../../../utils/floatMode";
 import { miniPlayerText } from "../../../utils/miniPlayerText";
 import { Scrub } from "../mini/MiniCard";
 import "../../../styles/player/float.css";
 
-const DOUBLE_CLICK_MS = 240;
 /** How far the pointer moves before a press becomes a window drag. */
 const DRAG_PX = 4;
 
@@ -37,14 +37,9 @@ export function FloatControls({ path, paused }: { path: string; paused: boolean 
   const t = miniPlayerText();
   const { position, duration } = usePlayerProgress();
   const press = useRef<{ x: number; y: number } | null>(null);
-  const clickTimer = useRef<number | null>(null);
+  const clicks = useRef(createClickPair());
 
-  useEffect(
-    () => () => {
-      if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
-    },
-    [],
-  );
+  useEffect(() => () => clicks.current.cancel(), []);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || (event.target as Element).closest("button, .mini-card__scrub")) return;
@@ -63,16 +58,7 @@ export function FloatControls({ path, paused }: { path: string; paused: boolean 
     if (!press.current) return;
     press.current = null;
     // A second click soon after is a double-click (normal window), not two pauses.
-    if (clickTimer.current !== null) {
-      window.clearTimeout(clickTimer.current);
-      clickTimer.current = null;
-      void exitFloat();
-      return;
-    }
-    clickTimer.current = window.setTimeout(() => {
-      clickTimer.current = null;
-      togglePause();
-    }, DOUBLE_CLICK_MS);
+    clicks.current.click({ single: togglePause, pair: () => void exitFloat(), undoSingle: togglePause });
   };
 
   const time = duration > 0 ? `${clock(position)} / ${clock(duration)}` : clock(position);
