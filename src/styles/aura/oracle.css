@@ -1,0 +1,57 @@
+/*
+ * Aura, The Oracle: the layer that softens a stretch of rapid flashing.
+ * It is a flat grey over the picture only, so the bars stay black.
+ */
+
+.oracle-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.oracle-veil__picture {
+  position: absolute;
+}
+
+/*
+ * At 0.78 a white frame comes out near 34% grey and a black frame near 12%.
+ * Less than a tenth of the brightness swing is left, which is under what the
+ * look-ahead itself counts as a flash, and shapes stay readable.
+ */
+.oracle-veil__shade {
+  position: absolute;
+  inset: 0;
+  background: rgb(40, 40, 40);
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+}
+
+.oracle-veil--on .oracle-veil__shade {
+  opacity: 0.78;
+  /* Quicker in than out: it has to be there before the first flash. */
+  transition: opacity 240ms ease-out;
+}
+
+.oracle-veil__label {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  color: rgba(255, 255, 255, 0.78);
+  font-family: var(--font-family);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+}
+
+.oracle-veil--on .oracle-veil__label {
+  opacity: 1;
+  transition: opacity 240ms ease-out;
+}

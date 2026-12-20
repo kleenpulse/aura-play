@@ -13,6 +13,7 @@ import {
   Settings,
   Camera,
   Ghost,
+  Telescope,
   Repeat,
   Shuffle,
   Sparkles,
@@ -57,6 +58,8 @@ import { canOpenGhostsPanel, openGhostsPanel } from "../../../utils/ghostsPanel"
 import { ghostsText } from "../../../utils/ghostsText";
 import { isLivingSubsEnabled, toggleLivingSubs } from "../../../utils/livingSubs";
 import { livingSubsText } from "../../../utils/livingSubsText";
+import { isOracleEnabled, toggleOracle } from "../../../utils/oracle";
+import { oracleText } from "../../../utils/oracleText";
 
 export interface MenuItem {
   id?: string;
@@ -120,6 +123,7 @@ export const STATIC_ICONS = {
   alwaysOnTop: <Pin size={16} />,
   screenshot: <Camera size={16} />,
   ghosts: <Ghost size={16} />,
+  oracle: <Telescope size={16} />,
   mediaInfo: <Info size={16} />,
   detailedMediaInfo: <FileText size={16} />,
   presets: <SlidersHorizontal size={16} />,
@@ -945,6 +949,20 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
       disabled: !hasMedia || !canOpenGhostsPanel(),
       action: () => {
         openGhostsPanel();
+        handleClose();
+      },
+    }),
+
+    // Aura: The Oracle is switched here.
+    oracle: () => ({
+      type: "item",
+      icon: STATIC_ICONS.oracle,
+      label: oracleText().name,
+      shortcut: getKeyDisplay(hotkeys.toggleOracle?.[0] || "Shift+KeyO"),
+      active: isOracleEnabled(),
+      indicator: "check",
+      action: () => {
+        toggleOracle();
         handleClose();
       },
     }),
