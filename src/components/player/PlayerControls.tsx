@@ -9,6 +9,7 @@ import { ElasticTimeButton } from "./controls/ElasticTimeButton";
 import { GhostsPanelHost } from "./controls/GhostsPanel";
 import { PreviouslyPanelHost } from "./controls/PreviouslyPanel";
 import { AskFilmPanelHost } from "./controls/AskFilmPanel";
+import { goPrevious } from "../../utils/previousRestart";
 import { isMovedBarButton } from "../../utils/barToMenu";
 import { timeFormatName } from "../../utils/strayText";
 import { CutsButton } from "./controls/CutsButton";
@@ -474,7 +475,7 @@ export function PlayerControls({
 
   const handlePlaylistPrev = useCallback(async () => {
     try {
-      await invoke("playlist_prev");
+      await goPrevious();
     } catch (e) {
       console.error(e);
     }

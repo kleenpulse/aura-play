@@ -25,6 +25,7 @@ import { OracleHint } from "./components/player/OracleHint";
 import { recapNow } from "./utils/previously";
 import { toggleAskFilmPanel } from "./utils/askFilmPanel";
 import { createClickPair } from "./utils/clickPair";
+import { goPrevious } from "./utils/previousRestart";
 import { PreviouslyNote } from "./components/player/PreviouslyNote";
 import { LivingSubtitles } from "./components/player/LivingSubtitles";
 import { toggleGhosts } from "./utils/ghosts";
@@ -978,7 +979,7 @@ function App() {
         window.dispatchEvent(new CustomEvent("l-mpv-toggle-popover", { detail: { type: "sub" } }));
         break;
       case "playlistPrev":
-        invoke("playlist_prev").catch(console.error);
+        goPrevious().catch(console.error);
         break;
       case "playlistNext":
         invoke("playlist_next").catch(console.error);
