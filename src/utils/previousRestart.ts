@@ -6,6 +6,11 @@
  * A second press then finds the playhead near the start, under the share, and
  * goes to the previous file, so no timer is needed to tell the two apart.
  *
+ * One timer is needed for another case. The previous file may open where the
+ * viewer once left it, past the share, and the next press would then start
+ * that file again. So for a short while after a jump back, a press keeps
+ * walking back, whatever the new file's position.
+ *
  * The share is the viewer's to set, and the rule can be switched off, which
  * gives upstream's behaviour back. Every way to ask for "previous" (the
  * control bar, the mini player, the float window, the shortcut) comes through
@@ -20,6 +25,9 @@ const STORAGE_KEY = "l-mpv-previous-restart";
 export const DEFAULT_PERCENT = 10;
 export const MIN_PERCENT = 1;
 export const MAX_PERCENT = 99;
+
+/** After a jump to the previous file, a press this soon goes back once more. */
+export const WALK_BACK_MS = 3000;
 
 /** This close to its end a film counts as ended; the backend uses the same margin. */
 const ENDED_MARGIN_SEC = 0.3;
@@ -75,6 +83,9 @@ export function restartsFirst(position: number, duration: number, setting: Previ
   return position * 100 >= duration * cleanPercent(setting.percent);
 }
 
+/** When "previous" last went to the previous file, on the page's clock. */
+let wentBackAt: number | null = null;
+
 async function restart(state: FilmState): Promise<void> {
   const ended = state.eof_reached === true || state.position >= state.duration - ENDED_MARGIN_SEC;
   // A film stopped at its end would stay stopped at the start; unpausing an
@@ -89,7 +100,8 @@ async function restart(state: FilmState): Promise<void> {
 /** The one way to ask for "previous". Rejects when the backend refuses, as `playlist_prev` did. */
 export async function goPrevious(): Promise<void> {
   const setting = getPreviousRestart();
-  if (setting.enabled) {
+  const walkingBack = wentBackAt !== null && performance.now() - wentBackAt <= WALK_BACK_MS;
+  if (setting.enabled && !walkingBack) {
     // When the position can't be read, "previous" does what it always did.
     const state = await invoke<FilmState>("get_playback_state").catch(() => null);
     if (state && restartsFirst(state.position, state.duration, setting)) {
@@ -98,4 +110,6 @@ export async function goPrevious(): Promise<void> {
     }
   }
   await invoke("playlist_prev");
+  // Set only when the jump was made: a refusal (no previous file) starts no walk.
+  wentBackAt = performance.now();
 }
