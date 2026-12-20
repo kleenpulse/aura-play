@@ -10,6 +10,7 @@ import { ghostsOnPoll } from "../utils/ghosts";
 import { cutsOnPoll } from "../utils/cuts";
 import { livingSubsOnPoll } from "../utils/livingSubs";
 import { oracleOnPoll } from "../utils/oracle";
+import { previouslyOnPoll } from "../utils/previously";
 import { settleHudForIdle } from "../utils/hudIdle";
 
 export interface PlaylistItem {
@@ -541,8 +542,11 @@ export function PlayerStateProvider({ children }: { children: ReactNode }) {
         livingSubsOnPoll(dynState);
         oracleOnPoll(dynState);
         elasticOnPoll(dynState);
-        ghostsOnPoll(dynState);
-        cutsOnPoll(dynState);
+        // Aura: while a recap plays, its jumps are neither the viewer's to record nor a cut's to steer.
+        if (!previouslyOnPoll(dynState)) {
+          ghostsOnPoll(dynState);
+          cutsOnPoll(dynState);
+        }
         nextDelay = playbackPollDelay(dynState, hasMediaInfoRef.current);
         
         if (!hasMediaInfoRef.current || dynState.path !== currentPathRef.current) {

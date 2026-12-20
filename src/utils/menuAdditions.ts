@@ -21,6 +21,7 @@ interface MenuAddition {
 
 export const MENU_ADDITIONS: readonly MenuAddition[] = [
   { id: "oracle", after: "ghosts", key: "aura-menu-added-oracle" },
+  { id: "previously", after: "oracle", key: "aura-menu-added-previously" },
 ];
 
 function wasOffered(key: string): boolean {

@@ -1,0 +1,216 @@
+/*
+ * Aura, Previously: the offer of a recap at the lower left, the card over the
+ * film while a recap plays, and what the Previously panel adds to the shared
+ * panel styles. Surfaces are set apart by their fill; nothing here has a line
+ * around it.
+ */
+
+/*
+ * The offer, and the word that a recap is being made. It sits where The
+ * Oracle's note sits, above the control bar when that is up, and only its
+ * button takes the pointer.
+ */
+.previously-offer {
+  position: absolute;
+  left: 16px;
+  bottom: 24px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.58);
+  color: rgba(255, 255, 255, 0.86);
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: none;
+  user-select: none;
+  animation: previously-in 400ms ease-out;
+  transition: bottom 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.previously-offer--lifted {
+  bottom: 104px;
+}
+
+.previously-offer__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previously-offer__go,
+.previously-card__skip {
+  flex: none;
+  appearance: none;
+  margin: 0;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgb(255, 255, 255);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 160ms ease-out;
+}
+
+.previously-offer__go:hover,
+.previously-card__skip:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* Focus is shown by the fill, not by a ring. */
+.previously-offer__go:focus-visible,
+.previously-card__skip:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.34);
+}
+
+/*
+ * The card over a recap: what is playing is the film's past, and one line
+ * says what the clip means for the story.
+ */
+.previously-card {
+  position: absolute;
+  /* Below the title bar, which comes up over the top of the window and would take the Skip button's clicks. */
+  top: 52px;
+  left: 16px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(460px, calc(100% - 32px));
+  padding: 10px 10px 12px 16px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.62);
+  color: rgb(255, 255, 255);
+  font-family: var(--font-family);
+  pointer-events: none;
+  user-select: none;
+  animation: previously-in 400ms ease-out;
+}
+
+.previously-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.previously-card__label {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.previously-card__dots {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+}
+
+.previously-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  transition:
+    background-color 240ms ease-out,
+    width 240ms ease-out;
+}
+
+.previously-card__dot--done {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.previously-card__dot--now {
+  width: 16px;
+  border-radius: 999px;
+  background: rgb(255, 255, 255);
+}
+
+.previously-card__skip {
+  font-size: 12px;
+}
+
+.previously-card__note {
+  margin: 0;
+  padding-right: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  animation: previously-in 320ms ease-out;
+}
+
+@keyframes previously-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* ─── Panel ─────────────────────────────────────────────────────────────── */
+
+.previously-popover .previously-popover__switch {
+  width: 100%;
+}
+
+/* The key field with its button beside it. */
+.previously-popover__key {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 0 4px;
+}
+
+.previously-popover__key .bar-panel__field {
+  flex: 1;
+  margin-top: 0;
+}
+
+.previously-popover .previously-popover__save {
+  flex: none;
+  width: auto;
+  padding-inline: 14px;
+  background: var(--hover-veil-float);
+}
+
+.previously-popover .previously-popover__save:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.previously-popover__problem {
+  color: var(--danger-text);
+}
+
+html.no-animations .previously-offer,
+html.no-animations .previously-card,
+html.no-animations .previously-card__note {
+  animation: none;
+  transition: none;
+}
+
+html.no-animations .previously-card__dot {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previously-offer,
+  .previously-card,
+  .previously-card__note {
+    animation: none;
+    transition: none;
+  }
+
+  .previously-card__dot {
+    transition: none;
+  }
+}

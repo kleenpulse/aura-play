@@ -22,6 +22,8 @@ import { toggleLivingSubs } from "./utils/livingSubs";
 import { toggleOracle } from "./utils/oracle";
 import { OracleVeil } from "./components/player/OracleVeil";
 import { OracleHint } from "./components/player/OracleHint";
+import { recapNow } from "./utils/previously";
+import { PreviouslyNote } from "./components/player/PreviouslyNote";
 import { LivingSubtitles } from "./components/player/LivingSubtitles";
 import { toggleGhosts } from "./utils/ghosts";
 import { cutMark } from "./utils/cuts";
@@ -1008,6 +1010,9 @@ function App() {
       case "toggleOracle":
         toggleOracle();
         break;
+      case "recapStory":
+        recapNow();
+        break;
       case "cutMark":
         void cutMark();
         break;
@@ -1490,6 +1495,7 @@ function App() {
         />
         <OracleVeil hidden={mini || !hasMedia} />
         <OracleHint lifted={isControlsVisible} hidden={mini || !hasMedia} />
+        <PreviouslyNote lifted={isControlsVisible} hidden={mini || !hasMedia} />
         <LivingSubtitles lifted={isControlsVisible} hidden={mini || !hasMedia} />
         {hasMedia && !mini && mediaInfo && (mediaInfo.video_track === false || isAudioPath(mediaInfo.path)) && (
           <NowPlaying path={mediaInfo.path} paused={mediaInfo.paused} speed={mediaInfo.speed} />
