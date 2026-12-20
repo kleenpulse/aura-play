@@ -21,6 +21,7 @@ import { toggleElasticTime } from "./utils/elasticTime";
 import { toggleLivingSubs } from "./utils/livingSubs";
 import { toggleOracle } from "./utils/oracle";
 import { OracleVeil } from "./components/player/OracleVeil";
+import { OracleHint } from "./components/player/OracleHint";
 import { LivingSubtitles } from "./components/player/LivingSubtitles";
 import { toggleGhosts } from "./utils/ghosts";
 import { cutMark } from "./utils/cuts";
@@ -1488,6 +1489,7 @@ function App() {
           videoReady={Boolean(mediaInfo?.video_ready)}
         />
         <OracleVeil hidden={mini || !hasMedia} />
+        <OracleHint lifted={isControlsVisible} hidden={mini || !hasMedia} />
         <LivingSubtitles lifted={isControlsVisible} hidden={mini || !hasMedia} />
         {hasMedia && !mini && mediaInfo && (mediaInfo.video_track === false || isAudioPath(mediaInfo.path)) && (
           <NowPlaying path={mediaInfo.path} paused={mediaInfo.paused} speed={mediaInfo.speed} />

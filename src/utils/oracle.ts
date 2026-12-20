@@ -8,12 +8,28 @@
  * simply changes which chunk is nearest. The chunk the playhead is in or about
  * to enter is asked for as urgent; the rest are read in the background.
  *
- * Switched off, it asks for nothing and softens nothing.
+ * The end of the film is read once, by a pass of its own, for a scene after
+ * the credits. While the credits roll the viewer is told, for a short while,
+ * that one may follow.
+ *
+ * Switched off, it asks for nothing, softens nothing and says nothing.
  */
 import { invoke } from "@tauri-apps/api/core";
 import { showOsd } from "../hooks/useOsd";
 import { estimatePosition, type ClockSample } from "./livingSubsPlan";
-import { isUrgent, joinRanges, nextChunk, nextSoftenChange, softenedAt, type FlashRange } from "./oraclePlan";
+import {
+  HINT_SEC,
+  creditsUrgent,
+  isUrgent,
+  joinRanges,
+  jumpTarget,
+  nextChunk,
+  nextSoftenChange,
+  sceneAhead,
+  softenedAt,
+  type CreditsFinding,
+  type FlashRange,
+} from "./oraclePlan";
 import { oracleText } from "./oracleText";
 
 const STORAGE_KEY = "l-mpv-oracle";
@@ -32,6 +48,8 @@ export interface OracleSnapshot {
   enabled: boolean;
   /** The picture is softened now. */
   softening: boolean;
+  /** Where a scene after the credits starts, while the hint about it is up. */
+  sceneAt: number | null;
 }
 
 /** The fields of the player's polled state that The Oracle reads. */
@@ -48,6 +66,11 @@ export interface OraclePollState {
 interface ScanReply {
   chunk_sec: number;
   chunks: Record<string, [number, number][]>;
+}
+
+interface CreditsReply {
+  credits_start: number | null;
+  scenes: [number, number][];
 }
 
 function readEnabled(): boolean {
@@ -69,7 +92,7 @@ function writeEnabled(): void {
 
 let enabled = readEnabled();
 
-let snapshot: OracleSnapshot = { enabled, softening: false };
+let snapshot: OracleSnapshot = { enabled, softening: false, sceneAt: null };
 const listeners = new Set<() => void>();
 
 function publish(patch: Partial<OracleSnapshot>): void {
@@ -106,6 +129,18 @@ let blocked = false;
 /** The viewer has been told that a part of this film could not be read. */
 let toldUnchecked = false;
 
+/** What the end of this film holds; null until it is read, and when it has no credits. */
+let finding: CreditsFinding | null = null;
+/** The read of the film's end: not asked for, in flight (and whether as urgent), or settled. */
+let creditsRead: "idle" | "pending" | "done" = "idle";
+let creditsAskedUrgent = false;
+let creditsRequest = 0;
+let creditsRetryAt = 0;
+let creditsFailures = 0;
+/** The scene the hint was last put up for, and when it comes down. */
+let hintFor: number | null = null;
+let hintUntil = 0;
+
 let clock: ClockSample | null = null;
 let timer: number | undefined;
 
@@ -121,9 +156,15 @@ function forgetFile(): void {
   failures = new Map();
   blocked = false;
   toldUnchecked = false;
+  creditsRequest += 1;
+  finding = null;
+  creditsRead = "idle";
+  creditsRetryAt = 0;
+  creditsFailures = 0;
+  hintFor = null;
   clock = null;
   window.clearTimeout(timer);
-  publish({ softening: false });
+  publish({ softening: false, sceneAt: null });
 }
 
 function read(chunk: number, urgent: boolean): void {
@@ -198,6 +239,69 @@ function tick(): void {
   if (waitMs <= TIMER_REACH_MS) timer = window.setTimeout(tick, Math.max(0, waitMs) + 2);
 }
 
+function readCredits(urgent: boolean): void {
+  creditsRequest += 1;
+  creditsRead = "pending";
+  creditsAskedUrgent = urgent;
+  const ticket = creditsRequest;
+  invoke<CreditsReply>("scan_credits", { path: filePath, urgent })
+    .then((reply) => {
+      if (ticket !== creditsRequest) return;
+      creditsRead = "done";
+      finding =
+        typeof reply.credits_start === "number"
+          ? { creditsStart: reply.credits_start, scenes: reply.scenes }
+          : null;
+      hint();
+    })
+    .catch((error) => {
+      if (ticket !== creditsRequest) return;
+      const code = String(error);
+      if (code.includes("TaskCancelled")) {
+        creditsRead = "idle";
+        creditsRetryAt = performance.now() + RETRY_AFTER_MS;
+        return;
+      }
+      creditsFailures += 1;
+      // Without a readable end there is simply no hint; nothing is said about it.
+      if (/Oracle(NoVideo|SourceUnavailable)/.test(code) || creditsFailures >= MAX_FAILURES) {
+        creditsRead = "done";
+        return;
+      }
+      creditsRead = "idle";
+      creditsRetryAt = performance.now() + RETRY_FAILED_MS;
+    });
+}
+
+/** Asks once per film for what its end holds; at once when the end is near. */
+function lookAtTheEnd(): void {
+  if (!clock || blocked || !filePath || !(duration > 0) || creditsRead === "done") return;
+  const urgent = creditsUrgent(clock.position, duration);
+  if (creditsRead === "pending") {
+    // A background read the playhead has caught up with is asked for again, as urgent.
+    if (urgent && !creditsAskedUrgent) readCredits(true);
+    return;
+  }
+  if (performance.now() < creditsRetryAt) return;
+  readCredits(urgent);
+}
+
+/** Puts the hint up when the playhead enters the credits before a scene, and takes it down after a while. */
+function hint(): void {
+  const ahead = clock ? sceneAhead(finding, clock.position) : null;
+  if (!ahead) {
+    hintFor = null;
+    publish({ sceneAt: null });
+    return;
+  }
+  const now = performance.now();
+  if (hintFor !== ahead[0]) {
+    hintFor = ahead[0];
+    hintUntil = now + HINT_SEC * 1000;
+  }
+  publish({ sceneAt: now < hintUntil ? ahead[0] : null });
+}
+
 /**
  * Called with every polled player state, before anything rewrites its speed:
  * the clock needs the speed the film is really playing at.
@@ -207,7 +311,11 @@ export function oracleOnPoll(state: OraclePollState): void {
   if (!enabled) return;
   // A song's cover is a picture too, but there is nothing in it to look ahead for.
   if (!state.path || !state.has_video || state.video_track === false) {
-    if (filePath) forgetFile();
+    if (filePath) {
+      // Nothing here will ask for another read, so the last film's end need not be read to its finish.
+      if (creditsRead === "pending") void invoke("cancel_credits_scan").catch(() => undefined);
+      forgetFile();
+    }
     return;
   }
   if (state.path !== filePath) {
@@ -218,6 +326,18 @@ export function oracleOnPoll(state: OraclePollState): void {
   clock = { position: state.position, at: performance.now(), speed: state.speed, paused: state.paused };
   lookAhead();
   tick();
+  lookAtTheEnd();
+  hint();
+}
+
+/** Goes to the scene the hint is about. */
+export function goToScene(): void {
+  const sceneAt = snapshot.sceneAt;
+  if (sceneAt === null) return;
+  hintUntil = 0;
+  publish({ sceneAt: null });
+  void invoke("seek_absolute", { seconds: jumpTarget(sceneAt) }).catch(() => undefined);
+  window.dispatchEvent(new Event("l-mpv-force-poll"));
 }
 
 export function setOracleEnabled(next: boolean): void {
@@ -230,7 +350,8 @@ export function setOracleEnabled(next: boolean): void {
   } else {
     forgetFile();
     void invoke("cancel_flash_scan").catch(() => undefined);
-    publish({ enabled: false, softening: false });
+    void invoke("cancel_credits_scan").catch(() => undefined);
+    publish({ enabled: false, softening: false, sceneAt: null });
     showOsd(oracleText().off, { icon: "sparkles" });
   }
   // While paused the player polls once a second; a change should not wait for that.

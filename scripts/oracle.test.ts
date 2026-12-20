@@ -1,5 +1,6 @@
 // The Oracle: which chunk of the film is read next, when the picture is
-// softened, and how the controller keeps the look-ahead in front of the playhead.
+// softened, how the controller keeps the look-ahead in front of the playhead,
+// and when the viewer is told that a scene may follow the credits.
 import { afterAll, beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { stubInvoke } from "./tauri-stub";
 
@@ -11,13 +12,30 @@ interface Call {
   reject: (error: string) => void;
 }
 
+interface CreditsReply {
+  credits_start: number | null;
+  scenes: [number, number][];
+}
+
+interface CreditsCall {
+  urgent: boolean;
+  settled: boolean;
+  resolve: (reply: CreditsReply) => void;
+  reject: (error: string) => void;
+}
+
 /** Every chunk read that reached the backend, oldest first. */
 const calls: Call[] = [];
 let cancels = 0;
+/** Every read of the film's end that reached the backend, oldest first. */
+const creditsCalls: CreditsCall[] = [];
+let creditsCancels = 0;
+/** Every place the player was sent to. */
+const seeks: number[] = [];
 /** Every message shown on screen, oldest first. */
 const shown: string[] = [];
 
-stubInvoke((command: string, args?: { chunk?: number; urgent?: boolean }) => {
+stubInvoke((command: string, args?: { chunk?: number; urgent?: boolean; seconds?: number }) => {
   if (command === "scan_flashes") {
     // The backend's rule: a new request replaces the one in flight.
     const last = calls.at(-1);
@@ -29,25 +47,47 @@ stubInvoke((command: string, args?: { chunk?: number; urgent?: boolean }) => {
       calls.push({ chunk: Number(args?.chunk), urgent: args?.urgent === true, settled: false, resolve, reject });
     });
   }
+  if (command === "scan_credits") {
+    // The same rule, in a queue of its own: the two passes never cancel each other.
+    const last = creditsCalls.at(-1);
+    if (last && !last.settled) {
+      last.settled = true;
+      last.reject("TaskCancelled");
+    }
+    return new Promise((resolve, reject) => {
+      creditsCalls.push({ urgent: args?.urgent === true, settled: false, resolve, reject });
+    });
+  }
   if (command === "cancel_flash_scan") cancels += 1;
+  if (command === "cancel_credits_scan") creditsCancels += 1;
+  if (command === "seek_absolute") seeks.push(Number(args?.seconds));
   return Promise.resolve(undefined);
 });
 mock.module("../src/i18n", () => ({ getEffectiveLocale: () => "en" }));
 
 const {
+  CREDITS_URGENT_WITHIN_SEC,
+  HINT_SEC,
   HORIZON_SEC,
+  JUMP_BEFORE_SEC,
   LEAD_SEC,
+  SCENE_NEAR_SEC,
   TAIL_SEC,
   URGENT_WITHIN_SEC,
   chunkOf,
+  creditsUrgent,
   isUrgent,
   joinRanges,
+  jumpTarget,
   nextChunk,
   nextSoftenChange,
   pictureBox,
+  sceneAhead,
   softenedAt,
 } = await import("../src/utils/oraclePlan");
-const { getOracleSnapshot, isOracleEnabled, oracleOnPoll, setOracleEnabled } = await import("../src/utils/oracle");
+const { getOracleSnapshot, goToScene, isOracleEnabled, oracleOnPoll, setOracleEnabled } = await import(
+  "../src/utils/oracle"
+);
 const { MENU_ADDITIONS, withAdditions } = await import("../src/utils/menuAdditions");
 const { DEFAULT_LAYOUT } = await import("../src/utils/contextMenuLayout");
 const { isMenuItemId } = await import("../src/utils/contextMenuRegistry");
@@ -169,6 +209,57 @@ describe("where the picture is", () => {
   });
 });
 
+describe("the scene after the credits", () => {
+  const finding = {
+    creditsStart: 6600,
+    scenes: [
+      [6900, 6930],
+      [7100, 7115],
+    ] as [number, number][],
+  };
+
+  test("while the credits roll, the next scene is the one ahead", () => {
+    expect(sceneAhead(finding, 6600)).toEqual([6900, 6930]);
+    expect(sceneAhead(finding, 6800)).toEqual([6900, 6930]);
+    // After the first scene, the credits come back and the second one is ahead.
+    expect(sceneAhead(finding, 6930)).toEqual([7100, 7115]);
+    expect(sceneAhead(finding, 7000)).toEqual([7100, 7115]);
+  });
+
+  test("nothing is ahead before the credits, during a scene or after the last one", () => {
+    expect(sceneAhead(finding, 0)).toBeNull();
+    expect(sceneAhead(finding, 6599.9)).toBeNull();
+    // A scene that is about to start is as good as on screen.
+    expect(sceneAhead(finding, 6900 - SCENE_NEAR_SEC)).toBeNull();
+    expect(sceneAhead(finding, 6900 - SCENE_NEAR_SEC - 0.1)).toEqual([6900, 6930]);
+    expect(sceneAhead(finding, 6915)).toBeNull();
+    expect(sceneAhead(finding, 7100)).toBeNull();
+    expect(sceneAhead(finding, 7115)).toBeNull();
+    expect(sceneAhead(finding, 7200)).toBeNull();
+  });
+
+  test("a film with no credits, or with credits and nothing after them, has no scene ahead", () => {
+    expect(sceneAhead(null, 7000)).toBeNull();
+    expect(sceneAhead({ creditsStart: 6600, scenes: [] }, 7000)).toBeNull();
+    expect(sceneAhead(finding, Number.NaN)).toBeNull();
+  });
+
+  test("a jump lands a moment before the scene", () => {
+    expect(jumpTarget(6900)).toBe(6900 - JUMP_BEFORE_SEC);
+    expect(jumpTarget(0.4)).toBe(0);
+  });
+
+  test("the end is read at once only when it is near", () => {
+    expect(creditsUrgent(0, 7200)).toBe(false);
+    expect(creditsUrgent(7200 - CREDITS_URGENT_WITHIN_SEC - 1, 7200)).toBe(false);
+    expect(creditsUrgent(7200 - CREDITS_URGENT_WITHIN_SEC, 7200)).toBe(true);
+    // A short film is all end.
+    expect(creditsUrgent(0, 600)).toBe(true);
+    // No known length, nothing to hurry for.
+    expect(creditsUrgent(0, 0)).toBe(false);
+  });
+});
+
 describe("the menu entry", () => {
   const item = (id: string) => ({ type: "item" as const, id }) as (typeof DEFAULT_LAYOUT)[number];
   const ids = (layout: typeof DEFAULT_LAYOUT) => layout.map((entry) => (entry.type === "item" ? entry.id : "|"));
@@ -213,9 +304,13 @@ describe("the controller", () => {
     call.settled = true;
     call.resolve({ chunk_sec: CHUNK, chunks });
   };
-  const fail = (call: Call, error: string) => {
+  const fail = (call: Call | CreditsCall, error: string) => {
     call.settled = true;
     call.reject(error);
+  };
+  const answerCredits = (call: CreditsCall, creditsStart: number | null, scenes: [number, number][]) => {
+    call.settled = true;
+    call.resolve({ credits_start: creditsStart, scenes });
   };
   const poll = (position: number, extra: Partial<Parameters<typeof oracleOnPoll>[0]> = {}) =>
     oracleOnPoll({ path: FILM, position, duration: 7200, paused: true, speed: 1, has_video: true, ...extra });
@@ -244,8 +339,13 @@ describe("the controller", () => {
     setOracleEnabled(false);
     for (const call of calls) if (!call.settled) answer(call, {});
     await settle();
+    for (const call of creditsCalls) if (!call.settled) answerCredits(call, null, []);
+    await settle();
     calls.length = 0;
     cancels = 0;
+    creditsCalls.length = 0;
+    creditsCancels = 0;
+    seeks.length = 0;
     shown.length = 0;
     now += 600_000;
   });
@@ -254,7 +354,7 @@ describe("the controller", () => {
     expect(isOracleEnabled()).toBe(false);
     poll(0);
     expect(calls).toHaveLength(0);
-    expect(getOracleSnapshot()).toEqual({ enabled: false, softening: false });
+    expect(getOracleSnapshot()).toEqual({ enabled: false, softening: false, sceneAt: null });
   });
 
   test("it reads the chunks in front of the playhead one after another, then rests", async () => {
@@ -348,7 +448,7 @@ describe("the controller", () => {
     poll(2);
     expect(getOracleSnapshot().softening).toBe(true);
     setOracleEnabled(false);
-    expect(getOracleSnapshot()).toEqual({ enabled: false, softening: false });
+    expect(getOracleSnapshot()).toEqual({ enabled: false, softening: false, sceneAt: null });
     expect(cancels).toBe(1);
   });
 
@@ -422,5 +522,197 @@ describe("the controller", () => {
     poll(2, { path: "other.mkv" });
     expect(getOracleSnapshot().softening).toBe(false);
     expect(calls.map((call) => call.chunk)).toEqual([0, 0]);
+  });
+
+  test("the end of the film is asked for once, in the background while it is far away", async () => {
+    setOracleEnabled(true);
+    poll(0);
+    poll(10);
+    expect(creditsCalls.map((call) => call.urgent)).toEqual([false]);
+    // It does not disturb the look-ahead: both reads are in flight.
+    expect(calls).toHaveLength(1);
+    expect(calls[0].settled).toBe(false);
+    answerCredits(creditsCalls[0], 6600, [[6900, 6930]]);
+    await settle();
+    poll(20);
+    poll(6700);
+    expect(creditsCalls).toHaveLength(1);
+  });
+
+  test("when a film gives way to something without a picture, the read of its end is stopped", async () => {
+    setOracleEnabled(true);
+    poll(0);
+    expect(creditsCalls).toHaveLength(1);
+    poll(0, { path: "song.flac", has_video: false });
+    expect(creditsCancels).toBe(1);
+    // A read that had already finished has nothing to stop.
+    poll(0);
+    answerCredits(creditsCalls[1], null, []);
+    await settle();
+    poll(0, { path: "song.flac", has_video: false });
+    expect(creditsCancels).toBe(1);
+  });
+
+  test("a film without a known length is not asked about", () => {
+    setOracleEnabled(true);
+    poll(0, { duration: 0 });
+    expect(creditsCalls).toHaveLength(0);
+  });
+
+  test("near the end it is asked for at once, also when a background read is in flight", () => {
+    setOracleEnabled(true);
+    poll(0);
+    poll(7200 - CREDITS_URGENT_WITHIN_SEC);
+    expect(creditsCalls.map((call) => call.urgent)).toEqual([false, true]);
+    poll(7000);
+    expect(creditsCalls).toHaveLength(2);
+  });
+
+  test("the viewer is told when the credits start, for a while", async () => {
+    setOracleEnabled(true);
+    poll(0);
+    answerCredits(creditsCalls[0], 6600, [[6900, 6930]]);
+    await settle();
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    poll(6599);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    poll(6600);
+    expect(getOracleSnapshot().sceneAt).toBe(6900);
+    now += (HINT_SEC - 1) * 1000;
+    poll(6614);
+    expect(getOracleSnapshot().sceneAt).toBe(6900);
+    now += 2000;
+    poll(6616);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    // It does not come back while the credits simply go on.
+    now += 60_000;
+    poll(6676);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+  });
+
+  test("leaving the credits and coming back says it again; a scene on screen says nothing", async () => {
+    setOracleEnabled(true);
+    poll(0);
+    answerCredits(creditsCalls[0], 6600, [
+      [6900, 6930],
+      [7100, 7115],
+    ]);
+    await settle();
+    poll(6700);
+    expect(getOracleSnapshot().sceneAt).toBe(6900);
+    now += 20_000;
+    poll(6720);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    poll(100);
+    poll(6800);
+    expect(getOracleSnapshot().sceneAt).toBe(6900);
+    poll(6910);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    // The credits come back: the second scene is announced.
+    poll(6931);
+    expect(getOracleSnapshot().sceneAt).toBe(7100);
+    poll(7110);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    poll(7150);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+  });
+
+  test("the answer that arrives while the credits already roll is said at once", async () => {
+    setOracleEnabled(true);
+    poll(6700);
+    expect(creditsCalls.map((call) => call.urgent)).toEqual([true]);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    answerCredits(creditsCalls[0], 6600, [[6900, 6930]]);
+    await settle();
+    expect(getOracleSnapshot().sceneAt).toBe(6900);
+  });
+
+  test("going to the scene sends the player a moment before it and takes the note down", async () => {
+    setOracleEnabled(true);
+    goToScene();
+    expect(seeks).toEqual([]);
+    poll(6700);
+    answerCredits(creditsCalls[0], 6600, [[6900, 6930]]);
+    await settle();
+    goToScene();
+    expect(seeks).toEqual([6900 - JUMP_BEFORE_SEC]);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    // The player arrives just before the scene: nothing is ahead any more.
+    poll(6900 - JUMP_BEFORE_SEC);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    goToScene();
+    expect(seeks).toHaveLength(1);
+  });
+
+  test("a film with no credits, or nothing after them, is never announced", async () => {
+    setOracleEnabled(true);
+    poll(0);
+    answerCredits(creditsCalls[0], null, []);
+    await settle();
+    poll(7000);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+
+    poll(0, { path: "plain.mkv" });
+    answerCredits(creditsCalls[1], 6600, []);
+    await settle();
+    poll(7000, { path: "plain.mkv" });
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    expect(creditsCalls).toHaveLength(2);
+  });
+
+  test("an end that cannot be read is tried once more, then left alone, and nothing is said", async () => {
+    setOracleEnabled(true);
+    poll(0);
+    fail(creditsCalls[0], "OracleFfmpegRead: broken");
+    await settle();
+    poll(1);
+    expect(creditsCalls).toHaveLength(1);
+    now += 16_000;
+    poll(2);
+    expect(creditsCalls).toHaveLength(2);
+    fail(creditsCalls[1], "OracleFfmpegRead: broken");
+    await settle();
+    now += 600_000;
+    poll(3);
+    expect(creditsCalls).toHaveLength(2);
+    expect(shown.filter((text) => !text.startsWith("The Oracle: o"))).toEqual([]);
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+  });
+
+  test("a read that was replaced is asked for again; a file that cannot be read at all is not", async () => {
+    setOracleEnabled(true);
+    poll(0);
+    fail(creditsCalls[0], "TaskCancelled");
+    await settle();
+    poll(1);
+    expect(creditsCalls).toHaveLength(1);
+    now += 3000;
+    poll(2);
+    expect(creditsCalls).toHaveLength(2);
+    fail(creditsCalls[1], "OracleSourceUnavailable");
+    await settle();
+    now += 600_000;
+    poll(3);
+    expect(creditsCalls).toHaveLength(2);
+  });
+
+  test("switched off, the note goes and the read is stopped; another film starts from nothing", async () => {
+    setOracleEnabled(true);
+    poll(6700);
+    answerCredits(creditsCalls[0], 6600, [[6900, 6930]]);
+    await settle();
+    expect(getOracleSnapshot().sceneAt).toBe(6900);
+    poll(6700, { path: "other.mkv" });
+    expect(getOracleSnapshot().sceneAt).toBeNull();
+    expect(creditsCalls).toHaveLength(2);
+    answerCredits(creditsCalls[1], 6600, [[6900, 6930]]);
+    await settle();
+    expect(getOracleSnapshot().sceneAt).toBe(6900);
+
+    setOracleEnabled(false);
+    expect(getOracleSnapshot()).toEqual({ enabled: false, softening: false, sceneAt: null });
+    expect(creditsCancels).toBe(1);
+    poll(6700, { path: "other.mkv" });
+    expect(creditsCalls).toHaveLength(2);
   });
 });
