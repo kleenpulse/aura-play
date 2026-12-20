@@ -24,6 +24,7 @@ import { OracleVeil } from "./components/player/OracleVeil";
 import { OracleHint } from "./components/player/OracleHint";
 import { recapNow } from "./utils/previously";
 import { toggleAskFilmPanel } from "./utils/askFilmPanel";
+import { createClickPair } from "./utils/clickPair";
 import { PreviouslyNote } from "./components/player/PreviouslyNote";
 import { LivingSubtitles } from "./components/player/LivingSubtitles";
 import { toggleGhosts } from "./utils/ghosts";
@@ -248,7 +249,8 @@ function App() {
 
   const mediaTitle = mediaInfo?.path ? mediaInfo.path.split(/[/\\]/).pop() || "" : "";
 
-  const clickTimerRef = useRef<number | null>(null);
+  // Aura: a double-click on the film is told from two single clicks in clickPair.ts.
+  const videoClicksRef = useRef(createClickPair());
   const hasMediaRef = useRef(hasMedia);
   const isSteppingRef = useRef(false);
   const { wheel: zoomVideo, reset: resetVideoZoom } = useVideoZoom(
@@ -1247,23 +1249,15 @@ function App() {
       }
 
       const coords = { x: e.clientX, y: e.clientY };
+      const single = singleClickAction;
+      const double = doubleClickAction;
 
-      if (doubleClickAction) {
-        if (clickTimerRef.current !== null) {
-          window.clearTimeout(clickTimerRef.current);
-          clickTimerRef.current = null;
-          executeAction(doubleClickAction, coords);
-        } else {
-          clickTimerRef.current = window.setTimeout(() => {
-            clickTimerRef.current = null;
-            if (singleClickAction) {
-              executeAction(singleClickAction, coords);
-            }
-          }, 220);
-        }
-      } else if (singleClickAction) {
-        executeAction(singleClickAction, coords);
-      }
+      videoClicksRef.current.click({
+        single: () => void executeAction(single, coords),
+        pair: () => void executeAction(double, coords),
+        // A pause is put back by pausing again; the other actions a click can be given are not.
+        undoSingle: single === "togglePause" ? () => void executeAction(single, coords) : undefined,
+      });
     },
     [closeContextMenu, executeAction]
   );

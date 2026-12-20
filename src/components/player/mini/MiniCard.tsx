@@ -32,12 +32,12 @@ import {
   type Corner,
   type Viewport,
 } from "../../../utils/miniPlayer";
+import { createClickPair } from "../../../utils/clickPair";
 import { miniPlayerText } from "../../../utils/miniPlayerText";
 import { Picture } from "../../explorer/Tiles";
 import "../../../styles/player/mini-card.css";
 
 const SLIDE_MS = 220;
-const DOUBLE_CLICK_MS = 240;
 
 function readViewport(): Viewport {
   const titlebar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar-height"));
@@ -95,7 +95,7 @@ export function MiniCard({ path, paused, aspect, isSong }: { path: string; pause
   const [free, setFree] = useState<Box | null>(null);
   const drag = useRef<{ dx: number; dy: number; x: number; y: number; moved: boolean; onPicture: boolean } | null>(null);
   const slide = useRef<number | null>(null);
-  const clickTimer = useRef<number | null>(null);
+  const clicks = useRef(createClickPair());
 
   const size = useMemo(
     () => (isSong ? { width: SONG_CARD_WIDTH, height: SONG_CARD_HEIGHT } : { width: CARD_WIDTH, height: pictureHeight(aspect) + STRIP_HEIGHT }),
@@ -126,7 +126,7 @@ export function MiniCard({ path, paused, aspect, isSong }: { path: string; pause
     () => () => {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       if (slide.current !== null) cancelAnimationFrame(slide.current);
-      if (clickTimer.current !== null) window.clearTimeout(clickTimer.current);
+      clicks.current.cancel();
       setLibraryHole(null);
       void invoke("set_mini_player", { active: false }).catch(() => {});
     },
@@ -200,16 +200,7 @@ export function MiniCard({ path, paused, aspect, isSong }: { path: string; pause
     }
     if (!held.onPicture) return;
     // A second click soon after is a double-click (full player), not two pauses.
-    if (clickTimer.current !== null) {
-      window.clearTimeout(clickTimer.current);
-      clickTimer.current = null;
-      void expandMiniPlayer();
-      return;
-    }
-    clickTimer.current = window.setTimeout(() => {
-      clickTimer.current = null;
-      togglePause();
-    }, DOUBLE_CLICK_MS);
+    clicks.current.click({ single: togglePause, pair: () => void expandMiniPlayer(), undoSingle: togglePause });
   };
 
   const song = isSong ? songName(path, meta) : null;
