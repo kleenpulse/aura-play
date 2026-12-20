@@ -136,6 +136,14 @@
   outline-offset: -2px;
 }
 
+/* The global focus rule sets every ring 2px outside its control, with
+   !important. A field or a row reaches the edge of the scrolling body, which
+   would cut that ring off, so inside a panel the ring is drawn inside. */
+.bar-panel .bar-panel__field:focus-visible,
+.bar-panel .track-popover__item:focus-visible {
+  outline-offset: -2px !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .track-popover.bar-panel {
     animation: none;

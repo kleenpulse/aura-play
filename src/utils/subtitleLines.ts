@@ -1,6 +1,6 @@
 /**
  * The lines of a subtitle track, for every part of the interface that reads
- * them (the search window, Living subtitles, Previously).
+ * them (the search window, Living subtitles, Previously, Ask the film).
  *
  * The backend reads one track at a time and a new request cancels the one in
  * flight. Readers asking for the same file and track therefore share a single
@@ -9,7 +9,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { SubtitleLine } from "../components/subtitles/subtitleTypes";
 
-export type SubtitleReader = "search" | "living" | "previously";
+export type SubtitleReader = "search" | "living" | "previously" | "ask";
 
 interface Read {
   key: string;

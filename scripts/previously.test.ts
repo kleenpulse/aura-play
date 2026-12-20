@@ -58,10 +58,6 @@ stubInvoke((command: string, args?: Record<string, unknown>) => {
     case "seek_absolute":
       seeks.push(Number(args?.seconds));
       return Promise.resolve(undefined);
-    case "previously_key_state":
-      return Promise.resolve("saved");
-    case "previously_set_key":
-      return String(args?.key).includes(" ") ? Promise.reject("PreviouslyKeyInvalid") : Promise.resolve(undefined);
     default:
       return Promise.resolve(undefined);
   }
@@ -84,8 +80,7 @@ const {
   pickTrack,
   worthOffering,
 } = await import("../src/utils/previouslyPlan");
-const { getPreviouslySnapshot, previouslyOnPoll, recapNow, refreshKeyState, saveKey, setPreviouslyEnabled } =
-  await import("../src/utils/previously");
+const { getPreviouslySnapshot, previouslyOnPoll, recapNow, setPreviouslyEnabled } = await import("../src/utils/previously");
 const { previouslyText } = await import("../src/utils/previouslyText");
 const { MENU_ADDITIONS, withAdditions } = await import("../src/utils/menuAdditions");
 const { DEFAULT_LAYOUT } = await import("../src/utils/contextMenuLayout");
@@ -189,7 +184,9 @@ describe("its place in the interface", () => {
     const offered = withAdditions(saved, () => false)
       .filter((entry) => entry.type === "item")
       .map((entry) => entry.id);
-    expect(offered).toEqual(["ghosts", "oracle", "previously", "settings"]);
+    // Entries added after it follow it in; their own tests say where.
+    expect(offered.slice(0, 3)).toEqual(["ghosts", "oracle", "previously"]);
+    expect(offered.at(-1)).toBe("settings");
     expect(withAdditions(saved, () => true)).toEqual(saved);
   });
 
@@ -539,8 +536,10 @@ describe("the controller", () => {
     setPreviouslyEnabled(true);
     const text = previouslyText();
     for (const [code, words] of [
-      ["PreviouslyNoKey", text.failed("PreviouslyNoKey")],
-      ["PreviouslyKeyRejected", "SubQ did not accept the key"],
+      ["SubqNoKey", "Previously needs a SubQ key: add one in its panel"],
+      ["SubqKeyRejected", "SubQ did not accept the key"],
+      ["SubqBadAnswer", "No recap could be made of this part"],
+      ["LANGUAGE_MODEL_OFF", "Asking SubQ is switched off in this build"],
       ["PreviouslyTooLittle", text.tooLittle],
       ["something unforeseen", "The recap could not be made"],
     ]) {
@@ -555,7 +554,7 @@ describe("the controller", () => {
     expect(seeks).toEqual([]);
     // An answer with no clip in it is a failure too.
     await startRecap(605, []);
-    expect(shown.at(-1)).toBe(text.failed("PreviouslyBadAnswer"));
+    expect(shown.at(-1)).toBe(text.failed("SubqBadAnswer"));
   });
 
   test("another film ends the recap and lets go of the history entry", async () => {
@@ -578,13 +577,5 @@ describe("the controller", () => {
     expect(count("previously_release")).toBe(1);
     expect(getPreviouslySnapshot()).toMatchObject({ enabled: false, phase: "idle", offerAway: null });
     expect(poll(605)).toBe(false);
-  });
-
-  test("the interface learns where the key comes from, never the key", async () => {
-    refreshKeyState();
-    await settle();
-    expect(getPreviouslySnapshot().keyState).toBe("saved");
-    expect(await saveKey("sk-good-key-123")).toBeNull();
-    expect(await saveKey("not a key")).toBe(previouslyText().keyInvalid);
   });
 });

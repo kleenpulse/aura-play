@@ -2,6 +2,7 @@
 import { getEffectiveLocale } from "../i18n";
 import { APP_NAME } from "./auraName";
 import { awayAmount } from "./previouslyPlan";
+import { failureWords } from "./subqText";
 
 interface PreviouslyText {
   name: string;
@@ -13,15 +14,6 @@ interface PreviouslyText {
   about: string;
   /** What leaves the machine, said plainly. */
   sends: string;
-  keySection: string;
-  keyPlaceholder: string;
-  keySave: string;
-  keyRemove: string;
-  keySaved: string;
-  keyFromEnv: string;
-  keyNone: string;
-  keyInvalid: string;
-  keyStoreFailed: string;
   recapNow: string;
   close: string;
   /** The offer to a viewer who comes back; `awaySec` is how long they were gone. */
@@ -65,36 +57,18 @@ function awayRu(awaySec: number): string {
   return `${count} ${ruPlural(count, "час", "часа", "часов")}`;
 }
 
+/** What only Previously can say; the rest is in `subqText.ts`. */
 const FAILED_EN: Record<string, string> = {
-  PreviouslyNoKey: "Previously needs a SubQ key: add one in its panel",
-  PreviouslyKeyRejected: "SubQ did not accept the key",
-  PreviouslyNoCredits: "The SubQ account is out of credits",
-  PreviouslyBusy: "SubQ is busy, try again in a minute",
-  PreviouslyTooLong: "This part of the film is too long for SubQ to read at once",
-  PreviouslyUnreachable: "Could not reach SubQ",
-  PreviouslyUnavailable: "SubQ had a problem answering, try again",
-  PreviouslyBadAnswer: "No recap could be made of this part",
-  RECAP_SERVICE_OFF: "Recaps are switched off in this build",
+  SubqNoKey: "Previously needs a SubQ key: add one in its panel",
+  SubqTooLong: "This part of the film is too long for SubQ to read at once",
+  SubqBadAnswer: "No recap could be made of this part",
 };
 
 const FAILED_RU: Record<string, string> = {
-  PreviouslyNoKey: "«Ранее» нужен ключ SubQ: добавьте его в панели",
-  PreviouslyKeyRejected: "SubQ не принял ключ",
-  PreviouslyNoCredits: "На счёте SubQ закончились кредиты",
-  PreviouslyBusy: "SubQ занят, попробуйте через минуту",
-  PreviouslyTooLong: "Эта часть фильма слишком длинна, чтобы SubQ прочёл её за раз",
-  PreviouslyUnreachable: "Не удалось связаться с SubQ",
-  PreviouslyUnavailable: "SubQ не смог ответить, попробуйте ещё раз",
-  PreviouslyBadAnswer: "Для этой части не удалось составить пересказ",
-  RECAP_SERVICE_OFF: "Пересказы отключены в этой сборке",
+  SubqNoKey: "«Ранее» нужен ключ SubQ: добавьте его в панели",
+  SubqTooLong: "Эта часть фильма слишком длинна, чтобы SubQ прочёл её за раз",
+  SubqBadAnswer: "Для этой части не удалось составить пересказ",
 };
-
-function failedWith(table: Record<string, string>, fallback: string): (code: string) => string {
-  return (code) => {
-    const known = Object.keys(table).find((key) => code.includes(key));
-    return known ? table[known] : fallback;
-  };
-}
 
 const TEXT: Record<"en" | "ru", PreviouslyText> = {
   en: {
@@ -106,15 +80,6 @@ const TEXT: Record<"en" | "ru", PreviouslyText> = {
     about: `When you come back to a film after a break, ${APP_NAME} offers a short recap: a few moments of the part you watched, picked by the SubQ model from the subtitles.`,
     sends:
       "To pick them, the subtitle text of the part you watched is sent to api.subq.ai when you ask for a recap. Nothing else is sent: no file name, no picture, no sound.",
-    keySection: "SubQ key",
-    keyPlaceholder: "Paste your key",
-    keySave: "Save",
-    keyRemove: "Remove the key",
-    keySaved: "A key is saved in the Windows credential store",
-    keyFromEnv: "Using the key from AURA_SUBQ_API_KEY",
-    keyNone: "Keys are made at console.subq.ai",
-    keyInvalid: "That does not look like a key",
-    keyStoreFailed: "The key could not be saved",
     recapNow: "Recap the story so far",
     close: "Close",
     offer: (awaySec) => `Away for ${awayEn(awaySec)}. Recap the story so far?`,
@@ -129,7 +94,7 @@ const TEXT: Record<"en" | "ru", PreviouslyText> = {
     tooEarly: "Too early for a recap: nothing much has happened yet",
     noText: "This film has no text subtitles for Previously to read",
     tooLittle: "Too little has been said so far to recap",
-    failed: failedWith(FAILED_EN, "The recap could not be made"),
+    failed: (code) => failureWords(code, FAILED_EN, "The recap could not be made"),
   },
   ru: {
     name: "Ранее",
@@ -140,15 +105,6 @@ const TEXT: Record<"en" | "ru", PreviouslyText> = {
     about: `Когда вы возвращаетесь к фильму после перерыва, ${APP_NAME} предлагает короткий пересказ: несколько моментов из просмотренной части, выбранных моделью SubQ по субтитрам.`,
     sends:
       "Чтобы выбрать их, текст субтитров просмотренной части отправляется на api.subq.ai, когда вы просите пересказ. Больше ничего не отправляется: ни имя файла, ни изображение, ни звук.",
-    keySection: "Ключ SubQ",
-    keyPlaceholder: "Вставьте ключ",
-    keySave: "Сохранить",
-    keyRemove: "Удалить ключ",
-    keySaved: "Ключ сохранён в хранилище учётных данных Windows",
-    keyFromEnv: "Используется ключ из AURA_SUBQ_API_KEY",
-    keyNone: "Ключи создаются на console.subq.ai",
-    keyInvalid: "Это не похоже на ключ",
-    keyStoreFailed: "Не удалось сохранить ключ",
     recapNow: "Пересказать сюжет",
     close: "Закрыть",
     offer: (awaySec) => `Вас не было ${awayRu(awaySec)}. Напомнить сюжет?`,
@@ -163,7 +119,7 @@ const TEXT: Record<"en" | "ru", PreviouslyText> = {
     tooEarly: "Для пересказа рано: пока мало что произошло",
     noText: "В этом фильме нет текстовых субтитров, которые «Ранее» могло бы прочесть",
     tooLittle: "Пока сказано слишком мало для пересказа",
-    failed: failedWith(FAILED_RU, "Не удалось составить пересказ"),
+    failed: (code) => failureWords(code, FAILED_RU, "Не удалось составить пересказ"),
   },
 };
 

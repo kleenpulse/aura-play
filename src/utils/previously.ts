@@ -43,7 +43,6 @@ const HOME_BEFORE_SEC = 1;
 const HOME_AFTER_SEC = 3;
 
 export type PreviouslyPhase = "idle" | "reading" | "playing";
-export type KeyState = "unknown" | "none" | "saved" | "env";
 
 export interface PreviouslySnapshot {
   enabled: boolean;
@@ -54,7 +53,6 @@ export interface PreviouslySnapshot {
   index: number;
   count: number;
   note: string;
-  keyState: KeyState;
   /** A film is open and far enough in for a recap. */
   canRecap: boolean;
 }
@@ -102,7 +100,6 @@ let snapshot: PreviouslySnapshot = {
   index: 0,
   count: 0,
   note: "",
-  keyState: "unknown",
   canRecap: false,
 };
 const listeners = new Set<() => void>();
@@ -362,7 +359,7 @@ async function make(mine: number, path: string, until: number): Promise<void> {
     // The viewer may have gone back while the recap was made: nothing ahead of them is shown.
     const playable = reply.moments.filter((moment) => moment.end <= now + 0.001);
     if (playable.length === 0) {
-      fail(text.failed("PreviouslyBadAnswer"));
+      fail(text.failed("SubqBadAnswer"));
       return;
     }
     // The entry is held before the first jump, so no save in between can move it.
@@ -446,28 +443,4 @@ export function togglePreviously(): void {
 
 export function isPreviouslyEnabled(): boolean {
   return enabled;
-}
-
-/** Asks where the key comes from; the key itself never reaches the interface. */
-export function refreshKeyState(): void {
-  invoke<KeyState>("previously_key_state")
-    .then((state) => publish({ keyState: state === "saved" || state === "env" ? state : "none" }))
-    .catch(() => publish({ keyState: "none" }));
-}
-
-/** Stores the key. Resolves to what to tell the viewer when it could not be stored. */
-export async function saveKey(key: string): Promise<string | null> {
-  try {
-    await invoke("previously_set_key", { key });
-  } catch (error) {
-    const text = previouslyText();
-    return String(error).includes("PreviouslyKeyInvalid") ? text.keyInvalid : text.keyStoreFailed;
-  }
-  refreshKeyState();
-  return null;
-}
-
-export async function removeKey(): Promise<void> {
-  await invoke("previously_clear_key").catch(() => undefined);
-  refreshKeyState();
 }

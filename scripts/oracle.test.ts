@@ -274,19 +274,21 @@ describe("the menu entry", () => {
 
   test("a menu arranged before it existed gets it once, next to Ghosts", () => {
     const saved = [item("open_file"), { type: "divider" as const }, item("ghosts"), item("settings")];
-    // The entry added after it (Previously) follows it in.
-    expect(ids(withAdditions(saved, never))).toEqual(["open_file", "|", "ghosts", "oracle", "previously", "settings"]);
+    // Entries added after it follow it in; their own tests say where.
+    const offered = ids(withAdditions(saved, never));
+    expect(offered.slice(0, 4)).toEqual(["open_file", "|", "ghosts", "oracle"]);
+    expect(offered.filter((id) => id === "oracle")).toHaveLength(1);
+    expect(offered.at(-1)).toBe("settings");
     // Without Ghosts it goes to the end.
-    expect(ids(withAdditions([item("open_file"), item("settings")], never))).toEqual([
+    expect(ids(withAdditions([item("open_file"), item("settings")], never)).slice(0, 3)).toEqual([
       "open_file",
       "settings",
       "oracle",
-      "previously",
     ]);
   });
 
   test("it is not added twice, and not again once it was offered", () => {
-    const has = [item("oracle"), item("previously"), item("ghosts")];
+    const has = [...MENU_ADDITIONS.map((addition) => item(addition.id)), item("ghosts")];
     expect(withAdditions(has, never)).toBe(has);
     const removed = [item("open_file"), item("ghosts")];
     expect(withAdditions(removed, () => true)).toBe(removed);

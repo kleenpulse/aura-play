@@ -89,6 +89,12 @@
 /* Aura: Previously, the offer of a recap and the card over its clips. */
 @import "./styles/aura/previously.css";
 
+/* Aura: the SubQ key field shared by Previously and Ask the film. */
+@import "./styles/aura/subq-key.css";
+
+/* Aura: Ask the film, the question, the answer and its places. */
+@import "./styles/aura/ask-film.css";
+
 /* Aura: Settings keeps one size, whatever tab or section is open. */
 @import "./styles/aura/settings-steady.css";
 

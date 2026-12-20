@@ -15,6 +15,7 @@ import {
   Ghost,
   Telescope,
   History,
+  MessageCircleQuestion,
   Repeat,
   Shuffle,
   Sparkles,
@@ -63,6 +64,8 @@ import { isOracleEnabled, toggleOracle } from "../../../utils/oracle";
 import { oracleText } from "../../../utils/oracleText";
 import { canOpenPreviouslyPanel, openPreviouslyPanel } from "../../../utils/previouslyPanel";
 import { previouslyText } from "../../../utils/previouslyText";
+import { canOpenAskFilmPanel, openAskFilmPanel } from "../../../utils/askFilmPanel";
+import { askFilmText } from "../../../utils/askFilmText";
 
 export interface MenuItem {
   id?: string;
@@ -128,6 +131,7 @@ export const STATIC_ICONS = {
   ghosts: <Ghost size={16} />,
   oracle: <Telescope size={16} />,
   previously: <History size={16} />,
+  askFilm: <MessageCircleQuestion size={16} />,
   mediaInfo: <Info size={16} />,
   detailedMediaInfo: <FileText size={16} />,
   presets: <SlidersHorizontal size={16} />,
@@ -980,6 +984,20 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
       disabled: !canOpenPreviouslyPanel(),
       action: () => {
         openPreviouslyPanel();
+        handleClose();
+      },
+    }),
+
+    // Aura: the Ask the film panel opens from here.
+    ask_film: () => ({
+      type: "item",
+      icon: STATIC_ICONS.askFilm,
+      label: askFilmText().name,
+      shortcut: getKeyDisplay(hotkeys.askFilm?.[0] || "Shift+KeyA"),
+      // The panel is drawn in the control bar, which the mini player and float don't have.
+      disabled: !canOpenAskFilmPanel(),
+      action: () => {
+        openAskFilmPanel();
         handleClose();
       },
     }),

@@ -1,0 +1,30 @@
+/* The SubQ key inside a control bar panel (Previously, Ask the film). */
+
+/* The key field with its button beside it. */
+.subq-key {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 0 4px;
+}
+
+.subq-key .bar-panel__field {
+  flex: 1;
+  margin-top: 0;
+}
+
+.bar-panel .subq-key__save {
+  flex: none;
+  width: auto;
+  padding-inline: 14px;
+  background: var(--hover-veil-float);
+}
+
+.bar-panel .subq-key__save:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.subq-key__problem {
+  color: var(--danger-text);
+}
