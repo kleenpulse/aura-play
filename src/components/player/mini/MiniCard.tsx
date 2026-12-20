@@ -33,6 +33,7 @@ import {
   type Viewport,
 } from "../../../utils/miniPlayer";
 import { createClickPair } from "../../../utils/clickPair";
+import { goPrevious } from "../../../utils/previousRestart";
 import { miniPlayerText } from "../../../utils/miniPlayerText";
 import { Picture } from "../../explorer/Tiles";
 import "../../../styles/player/mini-card.css";
@@ -210,7 +211,7 @@ export function MiniCard({ path, paused, aspect, isSong }: { path: string; pause
 
   const transport = (
     <div className="mini-card__buttons">
-      <button type="button" className="mini-card__btn" onClick={() => void invoke("playlist_prev").catch(() => {})} title={t.previous} aria-label={t.previous}>
+      <button type="button" className="mini-card__btn" onClick={() => void goPrevious().catch(() => {})} title={t.previous} aria-label={t.previous}>
         <SkipBack size={15} fill="currentColor" />
       </button>
       <button type="button" className="mini-card__btn mini-card__btn--main" onClick={togglePause} title={paused ? t.play : t.pause} aria-label={paused ? t.play : t.pause}>

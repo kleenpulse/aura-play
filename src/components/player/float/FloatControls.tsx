@@ -12,6 +12,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Pause, PictureInPicture2, Play, SkipBack, SkipForward } from "lucide-react";
 import { usePlayerProgress } from "../../../contexts/PlayerStateContext";
 import { createClickPair } from "../../../utils/clickPair";
+import { goPrevious } from "../../../utils/previousRestart";
 import { clock, stem } from "../../../utils/library";
 import { exitFloat, floatKeyHint, toggleFloat } from "../../../utils/floatMode";
 import { miniPlayerText } from "../../../utils/miniPlayerText";
@@ -94,7 +95,7 @@ export function FloatControls({ path, paused }: { path: string; paused: boolean 
       <div className="float-controls__bottom">
         <Scrub position={position} duration={duration} label={t.seek} />
         <div className="float-controls__row">
-          <button type="button" className="float-controls__btn" onClick={() => void invoke("playlist_prev").catch(() => {})} title={t.previous} aria-label={t.previous}>
+          <button type="button" className="float-controls__btn" onClick={() => void goPrevious().catch(() => {})} title={t.previous} aria-label={t.previous}>
             <SkipBack size={15} fill="currentColor" />
           </button>
           <button type="button" className="float-controls__btn" onClick={togglePause} title={paused ? t.play : t.pause} aria-label={paused ? t.play : t.pause}>
