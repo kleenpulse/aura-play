@@ -78,8 +78,9 @@ html[data-interface-theme="glass"] .preset-toast {
   --border-pill-hover: rgba(var(--glass-accent-rgb, 127, 199, 255), 0.46);
   --surface-accent-subtle: rgba(var(--glass-accent-rgb, 127, 199, 255), 0.20);
   --surface-accent-hover: rgba(var(--glass-accent-rgb, 127, 199, 255), 0.28);
-  --hover-veil-float: rgba(var(--glass-accent-rgb, 127, 199, 255), 0.22);
-  --action-hover-veil: rgba(var(--glass-accent-rgb, 127, 199, 255), 0.24);
+  /* Aura: near-black, not the accent, which mixed with the film behind the glass into a muddy tint. */
+  --hover-veil-float: rgba(22, 22, 24, 0.72);
+  --action-hover-veil: var(--hover-veil-float);
   --hover-veil: var(--hover-veil-float);
   --bg-active: var(--surface-accent-hover);
   --surface-accent-glow: color-mix(in srgb, var(--glass-accent, #7fc7ff) 42%, transparent);
