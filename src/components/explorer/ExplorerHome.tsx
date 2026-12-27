@@ -97,7 +97,7 @@ function useSectionContent(section: Section | null, tab: SectionTab, folders: re
     let live = true;
     const load =
       tab === "folders"
-        ? Promise.all(roots.map((root) => libraryApi.list(root, false).catch(() => null))).then((lists) => ({
+        ? Promise.all(roots.map((root) => libraryApi.list(root, section, false).catch(() => null))).then((lists) => ({
             entries: mergeEntries(lists.flatMap((list) => (list ? [list.entries] : []))),
             truncated: lists.some((list) => list?.truncated),
           }))

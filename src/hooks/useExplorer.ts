@@ -206,7 +206,7 @@ export function useExplorerNav(active: boolean) {
       }
       setLoading(true);
       try {
-        const result = await libraryApi.list(next.path, move.kind !== "refresh");
+        const result = await libraryApi.list(next.path, next.section, move.kind !== "refresh");
         if (sequence !== request.current) return;
         const key = pathKey(result.path);
         if (!firstSeen.current.has(key)) firstSeen.current.set(key, result.lastSeen);

@@ -187,10 +187,6 @@ export const ru: TranslationDict = {
         "Автоматический переход к следующему файлу",
       stopOption: "Остановить воспроизведение",
       stopOptionDesc: "Пауза на финальном кадре (Play запустит сначала)",
-      multiInstanceTitle: "Режим нескольких окон",
-      multiInstanceDesc:
-        "Разрешить открытие нескольких независимых копий плеера одновременно при запуске новых файлов.",
-      multiInstanceRestart: "(Вступает в силу после перезапуска приложения)",
       hideControlsTitle:
         "Скрытие интерфейса у верхнего края экрана",
       hideControlsDesc:

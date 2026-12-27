@@ -9,6 +9,7 @@ mod audio_capture;
 pub mod audio_filter;
 pub mod commands;
 mod fonts_bundle;
+mod instances;
 mod liquid_glass;
 pub mod logging;
 mod media_report_cache;
@@ -36,17 +37,22 @@ pub struct ParsedCliArgs {
     pub file_path: Option<String>,
     /// Флаг открытия окна MediaInfo (`--mediainfo`, `-mediainfo`, `/mediainfo`).
     pub open_mediainfo: bool,
+    /// Started by another Aura window to have a window of its own.
+    pub new_window: bool,
 }
 
 /// Универсальный разбор аргументов командной строки.
 pub fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> ParsedCliArgs {
     let mut file_path = None;
     let mut open_mediainfo = false;
+    let mut new_window = false;
 
     for arg in args.into_iter().skip(1) {
         let lower = arg.to_lowercase();
         if lower == "--mediainfo" || lower == "-mediainfo" || lower == "/mediainfo" {
             open_mediainfo = true;
+        } else if lower == instances::NEW_WINDOW_FLAG {
+            new_window = true;
         } else if !arg.starts_with('-') && !arg.starts_with('/') && file_path.is_none() {
             file_path = Some(arg);
         }
@@ -55,6 +61,7 @@ pub fn parse_cli_args<I: IntoIterator<Item = String>>(args: I) -> ParsedCliArgs 
     ParsedCliArgs {
         file_path,
         open_mediainfo,
+        new_window,
     }
 }
 
@@ -119,11 +126,15 @@ pub fn run() {
 
     // Если запущено автономное окно MediaInfo (--mediainfo), плагин single_instance не регистрируется,
     // чтобы каждое открытие из контекстного меню Проводника создавало независимое окно без привязки
-    // к настройке "Режим нескольких окон" основного плеера.
-    if !settings.allow_multi_instance && !cli_initial.open_mediainfo {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+    // к настройке открытия файлов основного плеера.
+    // Which window a later launch lands in is decided per launch (instances.rs).
+    if !cli_initial.new_window && !cli_initial.open_mediainfo {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             use tauri::Emitter;
             use tauri::Manager;
+            if instances::handle_launch(app, &args, &cwd) {
+                return;
+            }
             let cli = parse_cli_args(args);
             if let Some(ref path) = cli.file_path {
                 if cli.open_mediainfo {
@@ -218,8 +229,8 @@ pub fn run() {
             commands::take_screenshot,
             commands::get_screenshot_dir,
             commands::set_screenshot_dir,
-            commands::get_multi_instance,
-            commands::set_multi_instance,
+            instances::get_open_in,
+            instances::set_open_in,
             // Главы
             commands::seek_chapter,
             commands::get_chapters,
@@ -450,6 +461,7 @@ pub fn run() {
                 height: 720.0,
             }));
             window_memory::restore(&window);
+            instances::begin(&window, &parse_cli_args(std::env::args()));
 
             // Явно устанавливаем иконку главного окна до привязки mpv и до показа окна,
             // чтобы Windows Shell гарантированно получил HICON без гонки с D3D11/WebView2.

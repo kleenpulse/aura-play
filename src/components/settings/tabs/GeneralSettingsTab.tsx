@@ -1,7 +1,7 @@
 import { isTimelinePreviewEnabled, setTimelinePreviewEnabled } from "../../../utils/timelinePreviewPreference";
 import React, { useCallback, useEffect, useState, useMemo } from "react";
 import {
-  FolderOpen, Film, Download, Camera, RotateCcw, Monitor, AudioLines, Sparkles,
+  FolderOpen, Film, Download, Camera, RotateCcw, AudioLines, Sparkles,
   MousePointer2, Play, CornerDownRight, MousePointerClick, Subtitles, Globe,
   Volume2, Tv2, HardDrive, Clapperboard
 } from "lucide-react";
@@ -54,8 +54,6 @@ const DEBAND_PRESET_OPTIONS = ["light", "balanced", "strong"] as const;
 const DEMUXER_CACHE_OPTIONS = [50, 150, 500, 1024] as const;
 
 interface GeneralSettingsTabProps {
-  multiInstance: boolean;
-  setMultiInstance: (v: boolean) => void;
   saveTracksToVideoDir: boolean;
   setSaveTracksToVideoDir: (v: boolean) => void;
   autoLoadTracks: boolean;
@@ -81,7 +79,6 @@ interface GeneralSettingsTabProps {
 
 export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
   const {
-    multiInstance, setMultiInstance,
     saveTracksToVideoDir, setSaveTracksToVideoDir,
     autoLoadTracks, setAutoLoadTracks,
     autoSelectExternalAudio, setAutoSelectExternalAudio,
@@ -528,42 +525,6 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
                 </span>
               </button>
             </div>
-          </div>
-
-          {/* 1.2 Режим нескольких окон (Multi-instance) */}
-          <div style={cardStyle} className="theme-card">
-            <label className="option-row">
-              <input
-                type="checkbox"
-                className="ui-checkbox"
-                
-                checked={multiInstance}
-                onChange={async (e) => {
-                  const val = e.target.checked;
-                  setMultiInstance(val);
-                  try {
-                    await invoke("set_multi_instance", { allow: val });
-                  } catch (err) {
-                    setMultiInstance(!val);
-                    console.error(err);
-                  }
-                }}
-              />
-              <div className="option-body">
-                <div className="row-center row-gap-3">
-                  <Monitor size={14} className="t-accent" />
-                  <span className="t-label">
-                    {dict.settings.general.multiInstanceTitle}
-                  </span>
-                </div>
-                <span className="t-label-xs">
-                  {dict.settings.general.multiInstanceDesc}
-                  <span style={{ color: "var(--accent-text)", marginLeft: "var(--space-2)" }}>
-                    {dict.settings.general.multiInstanceRestart}
-                  </span>
-                </span>
-              </div>
-            </label>
           </div>
 
           {/* 1.3 Скрытие интерфейса в полноэкранном режиме */}

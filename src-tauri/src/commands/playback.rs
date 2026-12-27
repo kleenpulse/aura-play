@@ -794,6 +794,7 @@ pub fn get_media_info(
     let mpv = &state.mpv;
     let current_path =
         mpv.get_property_string("path").unwrap_or_default();
+    crate::instances::announce(&current_path);
     let position = mpv
         .get_property_double("time-pos")
         .unwrap_or(0.0);

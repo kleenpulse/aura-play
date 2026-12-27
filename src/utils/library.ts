@@ -430,7 +430,8 @@ export function releaseTile(request: TileRequest): void {
 // ─── Commands ──────────────────────────────────────────
 
 export const libraryApi = {
-  list: (path: string, markSeen = true) => invoke<LibraryListing>("library_list", { path, markSeen }),
+  /** Leaves out folders that hold nothing for `section`. */
+  list: (path: string, section: Section, markSeen = true) => invoke<LibraryListing>("library_list", { path, section, markSeen }),
   folders: () => invoke<LibraryFolders>("library_folders"),
   addFolder: (section: Section, path: string) => invoke<string[]>("library_add_folder", { section, path }),
   removeFolder: (section: Section, path: string) => invoke<string[]>("library_remove_folder", { section, path }),

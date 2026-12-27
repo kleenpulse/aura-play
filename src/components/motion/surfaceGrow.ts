@@ -208,6 +208,7 @@ export function useSurfaceGrow(forwarded: ForwardedRef<HTMLDivElement>) {
   }, [forwarded]);
 
   const grow = useMemo(() => ({
+    element: () => node.current,
     take(allowed: boolean, opening: boolean): { grow: SurfaceGrow; fresh: boolean } | null {
       const element = node.current;
       if (!element || !allowed) return null;

@@ -67,23 +67,6 @@ pub fn set_screenshot_dir(
     Ok(())
 }
 
-/// Получить настройку multi-instance.
-#[tauri::command]
-pub fn get_multi_instance() -> Result<bool, String> {
-    Ok(AppSettings::load_portable_result()?.allow_multi_instance)
-}
-
-/// Установить настройку multi-instance.
-#[tauri::command]
-pub fn set_multi_instance(
-    allow: bool,
-) -> Result<(), String> {
-    AppSettings::update_portable(|settings| {
-        settings.allow_multi_instance = allow;
-    })
-    .map(|_| ())
-}
-
 /// Получить текущий статус настройки автоматического подхвата внешних дорожек.
 #[tauri::command]
 pub fn get_auto_load_tracks() -> Result<bool, String> {

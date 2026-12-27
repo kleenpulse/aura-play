@@ -14,6 +14,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { adoptOledDefault } from "./oledDefault";
 import { applyAnimationsFlagToDom } from "../utils/animationUtils";
 import { reportDiagnostic } from "../utils/appLogger";
+import { mayChangeSettings, UI_SYNC_PENDING_KEY } from "./syncMarker";
 import {
   getVolumeIndicatorCorner,
   getVolumeIndicatorStyle,
@@ -162,8 +163,6 @@ export interface UiSettings {
   visualizer_config?: StoredVisualizerSettings;
   heatmap_config?: HeatmapConfig;
 }
-
-const UI_SYNC_PENDING_KEY = "l-mpv-ui-sync-pending";
 
 let isHydrating = false;
 let hydrationBlocked = false;
@@ -712,6 +711,10 @@ export function initUiSettingsAutoSync(): () => void {
     syncUiSettingsToDisk(400);
   };
 
+  const handleStorage = (event: StorageEvent) => {
+    if (mayChangeSettings(event)) handleSettingsChanged();
+  };
+
   const handleBeforeUnload = () => {
     flushUiSettingsNow();
   };
@@ -733,12 +736,12 @@ export function initUiSettingsAutoSync(): () => void {
   ];
 
   events.forEach((evt) => window.addEventListener(evt, handleSettingsChanged));
-  window.addEventListener("storage", handleSettingsChanged);
+  window.addEventListener("storage", handleStorage);
   window.addEventListener("beforeunload", handleBeforeUnload);
 
   return () => {
     events.forEach((evt) => window.removeEventListener(evt, handleSettingsChanged));
-    window.removeEventListener("storage", handleSettingsChanged);
+    window.removeEventListener("storage", handleStorage);
     window.removeEventListener("beforeunload", handleBeforeUnload);
     if (syncDebounceTimer !== null) {
       clearTimeout(syncDebounceTimer);

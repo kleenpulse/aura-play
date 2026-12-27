@@ -185,10 +185,6 @@ export const en: TranslationDict = {
       playNextOptionDesc: "Automatically advance to the next file",
       stopOption: "Stop playback",
       stopOptionDesc: "Freeze on the last frame (Play restarts from the top)",
-      multiInstanceTitle: "Multi-instance mode",
-      multiInstanceDesc:
-        "Allow opening multiple independent player windows simultaneously when launching new files.",
-      multiInstanceRestart: "(Takes effect after restarting the app)",
       hideControlsTitle: "Auto-hide UI at top edge",
       hideControlsDesc:
         "In fullscreen, instantly hide the titlebar and controls when the cursor moves to the top of the screen, for a clean, immersive view.",

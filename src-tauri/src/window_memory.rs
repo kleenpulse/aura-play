@@ -14,6 +14,7 @@
 //! not be remembered); this module restores it before the window is shown.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::{Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
@@ -131,6 +132,55 @@ pub fn restore(window: &WebviewWindow) {
     }
 }
 
+/// How far each further window sits from the last, in logical pixels.
+const STEP: f64 = 32.0;
+
+/// Where a further window took itself, so that the spot is not remembered as
+/// one the user chose.
+static STEPPED: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+
+/// The first spot from `rect` on that no window in `taken` sits at: down and
+/// to the right, or the other way where the screen ends.
+fn free_spot(rect: WindowRect, taken: &[(i32, i32)], area: Area, step: i64) -> (i32, i32) {
+    let shift = |at: i32, length: u32, low: i64, high: i64, away: i64| {
+        let at = at as i64;
+        let moved = if at + away + length as i64 <= high { at + away } else { (at - away).max(low.min(at)) };
+        moved as i32
+    };
+    let spot = |steps: usize| {
+        let away = steps as i64 * step;
+        (shift(rect.x, rect.width, area.0, area.2, away), shift(rect.y, rect.height, area.1, area.3, away))
+    };
+    let near = |a: i32, b: i32| (a as i64 - b as i64).abs() < step / 2;
+    let free = |&(x, y): &(i32, i32)| !taken.iter().any(|&(other_x, other_y)| near(x, other_x) && near(y, other_y));
+    (0..=taken.len()).map(spot).find(free).unwrap_or_else(|| spot(taken.len()))
+}
+
+/// Moves a further window off the ones already open. Call after `restore`.
+pub fn step_aside(window: &WebviewWindow, taken: &[(i32, i32)]) {
+    if taken.is_empty() || window.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let (Ok(place), Ok(size), Ok(Some(monitor))) = (window.outer_position(), window.outer_size(), window.current_monitor()) else {
+        return;
+    };
+    let rect = WindowRect { x: place.x, y: place.y, width: size.width, height: size.height };
+    let step = (STEP * monitor.scale_factor()).round() as i64;
+    let spot = free_spot(rect, taken, area_of(&monitor), step);
+    if spot != (place.x, place.y) && window.set_position(PhysicalPosition::new(spot.0, spot.1)).is_ok() {
+        *STEPPED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(spot);
+    }
+}
+
+/// The rect to remember: a window still where it stepped aside to keeps the
+/// place remembered before it, and gives only its size.
+fn chosen_rect(now: WindowRect, before: Option<WindowRect>, stepped: Option<(i32, i32)>) -> WindowRect {
+    match before {
+        Some(before) if stepped == Some((now.x, now.y)) => WindowRect { x: before.x, y: before.y, ..now },
+        _ => now,
+    }
+}
+
 #[tauri::command]
 pub fn get_window_memory() -> WindowMemory {
     load()
@@ -150,7 +200,8 @@ pub fn set_window_size_mode(mode: WindowSizeMode) -> Result<(), String> {
 pub fn remember_window_rect(rect: Option<WindowRect>, maximized: bool) -> Result<(), String> {
     let mut memory = load();
     if let Some(rect) = rect {
-        memory.rect = Some(rect);
+        let stepped = *STEPPED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        memory.rect = Some(chosen_rect(rect, memory.rect, stepped));
     }
     memory.maximized = maximized;
     store(&memory)
@@ -194,6 +245,26 @@ mod tests {
     fn drops_a_window_smaller_than_the_minimum() {
         assert_eq!(usable_rect(rect(100, 100, 400, 600), &[SCREEN], 1.0), None);
         assert_eq!(usable_rect(rect(100, 100, 600, 300), &[SCREEN], 2.0), None);
+    }
+
+    #[test]
+    fn a_further_window_takes_the_first_free_spot() {
+        let r = rect(100, 100, 1000, 600);
+        assert_eq!(free_spot(r, &[(100, 100)], SCREEN, 32), (132, 132));
+        assert_eq!(free_spot(r, &[(132, 132), (100, 100)], SCREEN, 32), (164, 164));
+        assert_eq!(free_spot(r, &[(700, 300)], SCREEN, 32), (100, 100));
+        // Against the right and bottom edges it goes the other way.
+        assert_eq!(free_spot(rect(920, 440, 1000, 600), &[(920, 440)], SCREEN, 32), (888, 408));
+        // A window as large as the screen has nowhere to go.
+        assert_eq!(free_spot(rect(0, 0, 1920, 1040), &[(0, 0)], SCREEN, 32), (0, 0));
+    }
+
+    #[test]
+    fn a_spot_the_player_chose_is_not_remembered() {
+        let before = Some(rect(100, 100, 1000, 600));
+        assert_eq!(chosen_rect(rect(132, 132, 900, 500), before, Some((132, 132))), rect(100, 100, 900, 500));
+        assert_eq!(chosen_rect(rect(400, 132, 900, 500), before, Some((132, 132))), rect(400, 132, 900, 500));
+        assert_eq!(chosen_rect(rect(132, 132, 900, 500), before, None), rect(132, 132, 900, 500));
     }
 
     #[test]
