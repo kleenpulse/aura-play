@@ -124,7 +124,6 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     const saved = localStorage.getItem('l-mpv-animations-enabled');
     return saved !== null ? saved === 'true' : true;
   });
-  const [multiInstance, setMultiInstance] = useState<boolean>(false);
   const [saveTracksToVideoDir, setSaveTracksToVideoDir] = useState<boolean>(true);
   const [autoLoadTracks, setAutoLoadTracks] = useState<boolean>(false);
   const [autoSelectExternalAudio, setAutoSelectExternalAudio] = useState<boolean>(false);
@@ -547,7 +546,6 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     };
 
     invoke<string>("get_screenshot_dir").then(setScreenshotDir).catch(console.error);
-    invoke<boolean>("get_multi_instance").then(setMultiInstance).catch(console.error);
     invoke<boolean>("get_auto_load_tracks").then(setAutoLoadTracks).catch(console.error);
     invoke<boolean>("get_auto_select_external_audio").then(setAutoSelectExternalAudio).catch(console.error);
     invoke<boolean>("get_play_next_on_end").then(setPlayNextOnEnd).catch(console.error);
@@ -732,7 +730,6 @@ export function SettingsModal({ onClose, onShowUpdate }: SettingsModalProps) {
     <div key={activeTab} className="settings-tab-content">
       {activeTab === "general" && (
         <MemoizedGeneralSettingsTab
-          multiInstance={multiInstance} setMultiInstance={setMultiInstance}
           saveTracksToVideoDir={saveTracksToVideoDir} setSaveTracksToVideoDir={setSaveTracksToVideoDir}
           autoLoadTracks={autoLoadTracks} setAutoLoadTracks={setAutoLoadTracks}
           autoSelectExternalAudio={autoSelectExternalAudio} setAutoSelectExternalAudio={setAutoSelectExternalAudio}

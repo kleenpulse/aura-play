@@ -193,9 +193,6 @@ export interface TranslationDict {
       playNextOptionDesc: string;
       stopOption: string;
       stopOptionDesc: string;
-      multiInstanceTitle: string;
-      multiInstanceDesc: string;
-      multiInstanceRestart: string;
       hideControlsTitle: string;
       hideControlsDesc: string;
       // Дорожки и субтитры

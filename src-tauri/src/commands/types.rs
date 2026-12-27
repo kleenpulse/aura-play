@@ -125,6 +125,9 @@ pub struct AppSettings {
     pub screenshot_directory: Option<String>,
     #[serde(default)]
     pub allow_multi_instance: bool,
+    /// A file opened from Windows replaces the one that is on (instances.rs).
+    #[serde(default)]
+    pub replace_open_media: bool,
     #[serde(default)]
     pub ambient: AmbientSettings,
     /// Флаг автоматического поиска и подхвата внешних аудиодорожек и субтитров.
@@ -222,6 +225,7 @@ impl Default for AppSettings {
         Self {
             screenshot_directory: None,
             allow_multi_instance: false,
+            replace_open_media: false,
             ambient: AmbientSettings::default(),
             auto_load_tracks: false,
             auto_select_external_audio: false,
@@ -317,6 +321,9 @@ impl AppSettings {
                     }
                     if let Some(value) = value.get("allow_multi_instance").and_then(|item| item.as_bool()) {
                         fallback.allow_multi_instance = value;
+                    }
+                    if let Some(value) = value.get("replace_open_media").and_then(|item| item.as_bool()) {
+                        fallback.replace_open_media = value;
                     }
                     if let Some(value) = value.get("auto_load_tracks").and_then(|item| item.as_bool()) {
                         fallback.auto_load_tracks = value;

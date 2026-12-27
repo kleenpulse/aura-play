@@ -156,7 +156,6 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     const saved = localStorage.getItem('l-mpv-animations-enabled');
     return saved !== null ? saved === 'true' : true;
   });
-  const [multiInstance, setMultiInstance] = useState<boolean>(false);
   const [saveTracksToVideoDir, setSaveTracksToVideoDir] = useState<boolean>(true);
   const [autoLoadTracks, setAutoLoadTracks] = useState<boolean>(false);
   const [autoSelectExternalAudio, setAutoSelectExternalAudio] = useState<boolean>(false);
@@ -639,9 +638,6 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
     invoke<string>("get_screenshot_dir").then((value) => {
       if (mountedRef.current && requestEffectRevision === effectRevision) setScreenshotDir(value);
     }).catch(console.error);
-    invoke<boolean>("get_multi_instance").then((value) => {
-      if (mountedRef.current && requestEffectRevision === effectRevision) setMultiInstance(value);
-    }).catch(console.error);
     invoke<boolean>("get_auto_load_tracks").then((value) => {
       if (mountedRef.current && requestEffectRevision === effectRevision) setAutoLoadTracks(value);
     }).catch(console.error);
@@ -823,7 +819,6 @@ export function SettingsPanel({ onClose, onShowUpdate }: SettingsPanelProps) {
         isMounted={mountedSections.has("section-general")}
       >
         <MemoizedGeneralSettingsTab
-          multiInstance={multiInstance} setMultiInstance={setMultiInstance}
           saveTracksToVideoDir={saveTracksToVideoDir} setSaveTracksToVideoDir={setSaveTracksToVideoDir}
           autoLoadTracks={autoLoadTracks} setAutoLoadTracks={setAutoLoadTracks}
           autoSelectExternalAudio={autoSelectExternalAudio} setAutoSelectExternalAudio={setAutoSelectExternalAudio}
