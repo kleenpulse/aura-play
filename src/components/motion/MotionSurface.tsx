@@ -1,9 +1,10 @@
-import { forwardRef, useEffect, useRef, useSyncExternalStore } from "react";
+import { forwardRef, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAnimationControls, usePresence, usePresenceData, type HTMLMotionProps } from "motion/react";
 import * as m from "motion/react-m";
 import { type MotionSurfaceKind } from "./motionPresets";
 import { auraGrowPose, auraGrowTransition, auraMayGrow, auraSurfacePose as surfacePose, auraSurfaceSeconds, auraSurfaceTransition } from "./auraSurfaceMotion";
 import { useSurfaceGrow } from "./surfaceGrow";
+import { holdBackdropScope, releaseBackdropScope } from "./backdropScope";
 import { useMotionAllowed } from "./useMotionAllowed";
 import { notifyLiquidGlassAnimation, notifyLiquidGlassSync } from "../../theme/liquidGlass/LiquidGlassSync";
 import { getPlayerTheme, subscribePlayerTheme } from "../../theme/liquidGlass/preferences";
@@ -20,7 +21,9 @@ export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(func
 ) {
   const allowed = useMotionAllowed();
   const playerTheme = useSyncExternalStore(subscribePlayerTheme, getPlayerTheme);
-  const isGlassFadeOnly = playerTheme === "glass";
+  // Aura: only where mpv draws the glass. With no film (the library) the cards blur the page themselves.
+  const [mpvDrawsGlass] = useState(() => ["pending", "true"].includes(document.documentElement.dataset.liquidGlassActive ?? ""));
+  const isGlassFadeOnly = playerTheme === "glass" && mpvDrawsGlass;
   const [present, safeToRemove] = usePresence();
   const removeRef = useRef(safeToRemove);
   const controls = useAnimationControls();
@@ -40,6 +43,7 @@ export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(func
     const morph = grow.take(auraMayGrow(kind, allowed && (present || !immediateExit), isGlassFadeOnly), present);
     if (morph?.fresh) controls.set(auraGrowPose("initial", morph.grow));
     if (morph) grow.begin(present);
+    if (present) holdBackdropScope(grow.element());
     // Restart from the current visual value when interrupted, including policy changes.
     const animation = controls.start(morph ? {
       ...auraGrowPose(present ? "visible" : "exit", morph.grow),
@@ -49,7 +53,10 @@ export const MotionSurface = forwardRef<HTMLDivElement, MotionSurfaceProps>(func
       transition: auraSurfaceTransition(kind, phase, allowed && ready && (present || !immediateExit), isGlassFadeOnly),
     });
     void animation.then(() => {
-      if (!cancelled && present) grow.settle();
+      if (!cancelled && present) {
+        grow.settle();
+        releaseBackdropScope(grow.element());
+      }
       notifyLiquidGlassAnimation(48);
       if (!cancelled && !present) removeRef.current?.();
     });
