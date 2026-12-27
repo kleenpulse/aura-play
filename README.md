@@ -45,13 +45,14 @@ Most of the code is still upstream's. Aura play's own features live in new files
 - **A shorter control bar.** Pin on top, screenshot, MediaInfo and Ghosts are in the right-click menu, not on the bar. The controls stay on screen for as long as that menu is open.
 - **Motion.** Panels open on springs, the round buttons react when you press them, and the control bar tooltips change shape as they move from one button to the next.
 - **Window size.** The window stays at the size and position you choose. A file with a different shape gets black bars (or the Room weather fill, if it is on), and the window comes back in the same place after a restart. To size the window to each video the way upstream does, choose **Settings → General → Window → Fit each video**.
+- **A window for each file.** Open a file from Windows while another one is on, and it gets a window of its own; the first film is left alone. A file that is already open comes to the front instead of opening twice, and an empty window is used before a new one is made. **Settings → General → Window → Files opened from Windows** can also keep everything in one window, or give every launch a new one. Files you pick inside the player always play in that window.
 
 ### The library
 
 When nothing is playing, Aura play opens on a library instead of an empty screen.
 
 - **Home** shows a *Continue* row, where each card shows the frame you stopped at and how much is left. It also shows your library folders. On the first run, the app asks where your videos and music are.
-- **Videos** (Folders or All videos) and **Music** (Songs or Folders). Each section has its own **Add folder** button. The path bar starts at the section name and never shows a drive or a full path.
+- **Videos** (Folders or All videos) and **Music** (Songs or Folders). Each section has its own **Add folder** button. The path bar starts at the section name and never shows a drive or a full path. Folders with nothing to play for that section, at any depth, are left out.
 - **Tiles** show a frame from each film, the cover of each song, and a 2×2 preview for folders. They also mark durations, watch progress, finished files, the file that is playing now, and files added since your last visit.
 - **Keyboard first.** Start typing anywhere to search. Arrows, Enter and Backspace move around the library, and Alt+←/→ or mouse buttons 4/5 go back and forward.
 - **Several files at once.** Ctrl- or Shift-click files to play them as a queue or save them as a playlist.
