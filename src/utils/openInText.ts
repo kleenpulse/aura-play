@@ -18,9 +18,9 @@ const TEXT: Record<"en" | "ru", OpenInText> = {
       "always": "Always a new window",
     },
     hint: {
-      "when-busy": "While a file is open, another one gets its own window. A file that is already open comes to the front.",
+      "when-busy": "While a file is open, another one gets its own window. Another episode of the same show replaces the one that is on, and a file that is already open comes to the front.",
       "same-window": "A new file replaces the one that is open.",
-      "always": "Every file you open, and every start of the app, gets its own window.",
+      "always": "Every file you open, and every start of the app, gets its own window. Only another episode of a show that is on replaces it.",
     },
     reset: "Reset",
   },
@@ -32,9 +32,9 @@ const TEXT: Record<"en" | "ru", OpenInText> = {
       "always": "Всегда в новом окне",
     },
     hint: {
-      "when-busy": "Пока открыт один файл, другой получает своё окно. Уже открытый файл выходит на передний план.",
+      "when-busy": "Пока открыт один файл, другой получает своё окно. Другая серия того же сериала заменяет текущую, а уже открытый файл выходит на передний план.",
       "same-window": "Новый файл заменяет открытый.",
-      "always": "Каждый открытый файл и каждый запуск плеера получают своё окно.",
+      "always": "Каждый открытый файл и каждый запуск плеера получают своё окно. Только другая серия открытого сериала заменяет текущую.",
     },
     reset: "Сбросить",
   },

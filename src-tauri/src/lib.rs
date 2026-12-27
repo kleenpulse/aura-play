@@ -16,6 +16,7 @@ mod media_report_cache;
 pub mod fork_policy;
 mod mediainfo;
 mod mpv_manager;
+mod same_show;
 #[cfg(windows)]
 mod process_job;
 mod startup_runtime;
@@ -119,6 +120,9 @@ pub fn run() {
 
     let settings = commands::AppSettings::load_portable();
     let cli_initial = parse_cli_args(raw_args);
+    if instances::left_to_open_window(&cli_initial, &settings) {
+        return;
+    }
 
     println!("[L-MPV] Инициализация Tauri Builder...");
 

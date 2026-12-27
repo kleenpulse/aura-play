@@ -7,11 +7,15 @@
 //! they were picked.
 //!
 //! A window started this way (`--new-window`) does not answer launches. Every
-//! window carries a label naming its file, so opening a file that is already
-//! open somewhere brings that window forward instead of playing it twice.
+//! window carries labels naming its file and its show, and a launch looks at
+//! them before anything else: a file that is already open comes forward instead
+//! of playing twice, and another episode of a show that is on replaces it in
+//! its window. The launch does this itself, so it also works once the first
+//! window is closed.
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -19,6 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::commands::{AppSettings, PlayerState};
 use crate::logging;
+use crate::same_show::same_show;
 
 pub const NEW_WINDOW_FLAG: &str = "--new-window";
 
@@ -30,11 +35,11 @@ const SAME_LAUNCH: Duration = Duration::from_secs(3);
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "kebab-case")]
 pub enum OpenIn {
-    /// A new window if something is open, this one otherwise.
+    /// A new window if something else is open, this one otherwise.
     WhenBusy,
     /// Always this window; the file replaces what is on.
     SameWindow,
-    /// A new window for every launch.
+    /// A new window for every launch but the next episode of a show that is on.
     Always,
 }
 
@@ -60,6 +65,7 @@ enum Answer {
 /// `open` is the file this window has on, `asked` the one the launch names.
 fn decide(mode: OpenIn, open: Option<&str>, asked: Option<&str>) -> Answer {
     match (mode, open, asked) {
+        (_, Some(open), Some(asked)) if !same_file(open, asked) && same_show(open, asked) => Answer::Here,
         (OpenIn::Always, _, _) => Answer::NewWindow,
         (_, _, None) => Answer::Focus,
         (OpenIn::SameWindow, _, _) | (_, None, _) => Answer::Here,
@@ -113,6 +119,53 @@ fn bring_forward(app: &AppHandle) {
     }
 }
 
+static APP: OnceLock<AppHandle> = OnceLock::new();
+static LAST_ASKED: AtomicU64 = AtomicU64::new(0);
+
+/// Plays `path` in this window. A window that is still starting gets it once it
+/// can listen; of several files asked for meanwhile, the last one plays.
+fn play_here(app: &AppHandle, path: String) {
+    put(&STARTING, Some(&path));
+    let turn = LAST_ASKED.fetch_add(1, Ordering::Relaxed) + 1;
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let asked_at = Instant::now();
+        while is_starting(&app) && asked_at.elapsed() < STARTING_FOR {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        if LAST_ASKED.load(Ordering::Relaxed) == turn {
+            let _ = app.emit("open-file-cli", path);
+        }
+    });
+}
+
+fn is_starting(app: &AppHandle) -> bool {
+    app.try_state::<PlayerState>()
+        .is_some_and(|state| state.startup_playback.lock().is_ok_and(|pending| pending.is_some()))
+}
+
+/// Leaves `path` to another window: the one that has it on, or the one with
+/// another episode of its show. False if there is none.
+fn leave_to_other_window(mode: OpenIn, path: &str) -> bool {
+    match mode {
+        OpenIn::SameWindow => false,
+        OpenIn::WhenBusy => labels::focus_window_with(path) || labels::hand_to_show_window(path),
+        OpenIn::Always => labels::hand_to_show_window(path),
+    }
+}
+
+/// Asked by every launch before it starts anything; true means it is done.
+pub fn left_to_open_window(cli: &crate::ParsedCliArgs, settings: &AppSettings) -> bool {
+    if cli.new_window || cli.open_mediainfo {
+        return false;
+    }
+    let Some(path) = cli.file_path.as_deref() else {
+        return false;
+    };
+    let cwd = std::env::current_dir().unwrap_or_default();
+    leave_to_other_window(OpenIn::of(settings), &absolute(path, &cwd.to_string_lossy()))
+}
+
 /// Starts another Aura; `path` is the file it opens, if any.
 fn spawn_window(path: Option<&str>) -> std::io::Result<()> {
     use std::process::{Command, Stdio};
@@ -143,8 +196,9 @@ pub fn handle_launch(app: &AppHandle, args: &[String], cwd: &str) -> bool {
             return true;
         }
         Answer::NewWindow => {
-            if let (OpenIn::WhenBusy, Some(path)) = (mode, asked.as_deref()) {
-                if labels::focus_window_with(path) || recent(&LAST_SPAWN, SAME_LAUNCH).is_some_and(|last| same_file(&last, path)) {
+            if let Some(path) = asked.as_deref() {
+                let just_opened = || recent(&LAST_SPAWN, SAME_LAUNCH).is_some_and(|last| same_file(&last, path));
+                if leave_to_other_window(mode, path) || (mode == OpenIn::WhenBusy && just_opened()) {
                     return true;
                 }
             }
@@ -159,8 +213,7 @@ pub fn handle_launch(app: &AppHandle, args: &[String], cwd: &str) -> bool {
         Answer::Here => {}
     }
     if let Some(path) = asked {
-        put(&STARTING, Some(&path));
-        let _ = app.emit("open-file-cli", path);
+        play_here(app, path);
     }
     bring_forward(app);
     true
@@ -179,6 +232,7 @@ pub fn begin(window: &WebviewWindow, cli: &crate::ParsedCliArgs) {
         absolute(path, &cwd.to_string_lossy())
     });
     put(&STARTING, path.as_deref());
+    let _ = APP.set(window.app_handle().clone());
     #[cfg(windows)]
     if let Ok(hwnd) = window.hwnd() {
         labels::attach(hwnd.0 as isize, path.as_deref().unwrap_or_default());
@@ -210,20 +264,30 @@ pub fn set_open_in(mode: OpenIn) -> Result<(), String> {
     .map(|_| ())
 }
 
-/// The label each window carries: a window property any process can read.
+/// The labels each window carries: window properties any process can read.
 #[cfg(windows)]
 mod labels {
     use std::hash::{DefaultHasher, Hash, Hasher};
     use std::sync::atomic::{AtomicIsize, Ordering};
 
     use windows::core::{w, PCWSTR};
-    use windows::Win32::Foundation::{BOOL, HANDLE, HWND, LPARAM, RECT, TRUE};
+    use windows::Win32::Foundation::{BOOL, HANDLE, HWND, LPARAM, LRESULT, RECT, TRUE, WPARAM};
+    use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        AllowSetForegroundWindow, EnumWindows, GetPropW, GetWindowRect, IsIconic, SetForegroundWindow, SetPropW, ShowWindow, SW_RESTORE,
+        AllowSetForegroundWindow, EnumWindows, GetPropW, GetWindowRect, IsIconic, SendMessageTimeoutW, SetForegroundWindow, SetPropW, ShowWindow,
+        SMTO_ABORTIFHUNG, SW_RESTORE, WM_COPYDATA, WM_DESTROY,
     };
 
     const LABEL: PCWSTR = w!("AuraPlay.Media");
+    const SHOW: PCWSTR = w!("AuraPlay.Show");
     const IDLE: isize = 1;
+
+    /// Marks a `WM_COPYDATA` that carries a path to play, and our subclass.
+    const PLAY_THIS: usize = 0x4155_5241;
+    /// The longest path Windows has, in UTF-16 bytes.
+    const MAX_PATH_BYTES: u32 = 32_768 * 2;
+    const ANSWER_WITHIN_MS: u32 = 2_000;
 
     static WINDOW: AtomicIsize = AtomicIsize::new(0);
     static CURRENT: AtomicIsize = AtomicIsize::new(0);
@@ -233,14 +297,58 @@ mod labels {
         if path.is_empty() {
             return IDLE;
         }
+        hashed(&super::file_key(path))
+    }
+
+    fn show_label_of(path: &str) -> Option<isize> {
+        crate::same_show::show_of(path).map(|show| hashed(&show))
+    }
+
+    fn hashed(text: &str) -> isize {
         let mut hasher = DefaultHasher::new();
-        super::file_key(path).hash(&mut hasher);
+        text.hash(&mut hasher);
         (hasher.finish() & 0x7fff_ffff) as isize | 2
     }
 
     pub fn attach(hwnd: isize, path: &str) {
         WINDOW.store(hwnd, Ordering::Relaxed);
+        // SAFETY: called on the thread that owns the window; the procedure removes itself.
+        let _ = unsafe { SetWindowSubclass(HWND(hwnd), Some(receive), PLAY_THIS, 0) };
         set(path);
+    }
+
+    /// Takes the paths `hand_to_show_window` sends to this window.
+    unsafe extern "system" fn receive(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, id: usize, _data: usize) -> LRESULT {
+        match message {
+            WM_COPYDATA => {
+                // SAFETY: Windows copies the struct and its data here for the length of the call.
+                if let Some(data) = unsafe { (lparam.0 as *const COPYDATASTRUCT).as_ref() } {
+                    if data.dwData == PLAY_THIS {
+                        return LRESULT(unsafe { take_path(data) } as isize);
+                    }
+                }
+            }
+            WM_DESTROY => {
+                let _ = unsafe { RemoveWindowSubclass(hwnd, Some(receive), id) };
+            }
+            _ => {}
+        }
+        unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
+    }
+
+    /// SAFETY: `data` must describe memory that is readable for the whole call.
+    unsafe fn take_path(data: &COPYDATASTRUCT) -> bool {
+        if data.lpData.is_null() || data.cbData == 0 || data.cbData > MAX_PATH_BYTES {
+            return false;
+        }
+        // Read as bytes: nothing promises the copy is aligned for u16.
+        let bytes = unsafe { std::slice::from_raw_parts(data.lpData as *const u8, data.cbData as usize) };
+        let units: Vec<u16> = bytes.chunks_exact(2).map(|pair| u16::from_ne_bytes([pair[0], pair[1]])).collect();
+        let (Ok(path), Some(app)) = (String::from_utf16(&units), super::APP.get()) else {
+            return false;
+        };
+        super::play_here(app, path);
+        true
     }
 
     pub fn set(path: &str) {
@@ -249,6 +357,8 @@ mod labels {
         if hwnd != 0 && CURRENT.swap(label, Ordering::Relaxed) != label {
             // SAFETY: the handle is this process's main window.
             let _ = unsafe { SetPropW(HWND(hwnd), LABEL, HANDLE(label)) };
+            let show = show_label_of(path).unwrap_or(IDLE);
+            let _ = unsafe { SetPropW(HWND(hwnd), SHOW, HANDLE(show)) };
         }
     }
 
@@ -285,6 +395,36 @@ mod labels {
         let Some((hwnd, _)) = others().into_iter().find(|(_, other)| *other == label) else {
             return false;
         };
+        come_forward(hwnd)
+    }
+
+    /// Has another window with an episode of the same show on play `path`; the
+    /// one used last if there are several.
+    pub fn hand_to_show_window(path: &str) -> bool {
+        let Some(show) = show_label_of(path) else {
+            return false;
+        };
+        let file = label_of(path);
+        // SAFETY: only reads a property of a window that may be gone, which gives 0.
+        let plays_show = |hwnd: HWND| unsafe { GetPropW(hwnd, SHOW) }.0 == show;
+        let Some((hwnd, _)) = others().into_iter().find(|(hwnd, other)| *other != file && plays_show(*hwnd)) else {
+            return false;
+        };
+        let text: Vec<u16> = path.encode_utf16().collect();
+        let data = COPYDATASTRUCT { dwData: PLAY_THIS, cbData: (text.len() * 2) as u32, lpData: text.as_ptr() as *mut _ };
+        let mut taken = 0usize;
+        // SAFETY: `data` and `text` outlive the call, which waits for the answer.
+        let answered = unsafe {
+            SendMessageTimeoutW(hwnd, WM_COPYDATA, WPARAM(0), LPARAM(&data as *const _ as isize), SMTO_ABORTIFHUNG, ANSWER_WITHIN_MS, Some(&mut taken))
+        };
+        if answered.0 == 0 || taken != 1 {
+            return false;
+        }
+        come_forward(hwnd);
+        true
+    }
+
+    fn come_forward(hwnd: HWND) -> bool {
         // SAFETY: plain window calls; a window closed meanwhile only fails them.
         unsafe {
             if IsIconic(hwnd).as_bool() {
@@ -308,6 +448,9 @@ mod labels {
         Vec::new()
     }
     pub fn focus_window_with(_path: &str) -> bool {
+        false
+    }
+    pub fn hand_to_show_window(_path: &str) -> bool {
         false
     }
     pub fn let_come_forward(_pid: u32) {}
@@ -336,6 +479,17 @@ mod tests {
             assert_eq!(decide(OpenIn::Always, open, OTHER), Answer::NewWindow);
             assert_eq!(decide(OpenIn::Always, open, None), Answer::NewWindow);
         }
+    }
+
+    #[test]
+    fn another_episode_replaces_the_one_that_is_on() {
+        let (one, two) = (Some(r"D:\Shows\Show ep 1.mkv"), Some(r"D:\Shows\Show ep 2.mkv"));
+        for mode in [OpenIn::WhenBusy, OpenIn::Always, OpenIn::SameWindow] {
+            assert_eq!(decide(mode, one, two), Answer::Here);
+        }
+        assert_eq!(decide(OpenIn::WhenBusy, one, one), Answer::Focus);
+        assert_eq!(decide(OpenIn::Always, one, one), Answer::NewWindow);
+        assert_eq!(decide(OpenIn::WhenBusy, one, Some(r"D:\Shows\Other ep 2.mkv")), Answer::NewWindow);
     }
 
     #[test]
