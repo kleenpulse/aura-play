@@ -9,6 +9,7 @@ import { initScrollEdgeFade } from "./utils/scrollEdgeFade";
 import { initQuietScrollbars } from "./utils/quietScrollbars";
 import { applyPlayerTheme } from "./theme/colors";
 import { initSurfaceHierarchy } from "./theme/surfaceHierarchy";
+import { mayChangeSettings } from "./theme/syncMarker";
 import {
   hydrateUiSettingsFromDisk,
   initUiSettingsAutoSync,
@@ -66,7 +67,9 @@ if (typeof document !== "undefined") {
   const cleanupQuietScrollbars = initQuietScrollbars();
   const cleanupMotionDiagnostics = installMotionDiagnostics();
 
-  const handleStorage = () => applyAllVisualSettings();
+  const handleStorage = (event: StorageEvent) => {
+    if (mayChangeSettings(event)) applyAllVisualSettings();
+  };
   const handlePlayerThemeChanged = (event: Event) => {
     const detail = (event as CustomEvent<string>).detail;
     if (detail && document.documentElement.getAttribute("data-player-theme") !== detail) {
