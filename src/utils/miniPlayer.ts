@@ -195,9 +195,18 @@ export function registerLibrary(element: HTMLElement | null) {
   library = element;
 }
 
-/** Cuts the picture window out of the library, or closes the hole. */
+/**
+ * Cuts the picture window out of the library, or closes the hole.
+ *
+ * While there is a hole the library is a layer of its own. Left to itself the
+ * WebView splits it up for a tile's hover animation and joins it again
+ * afterwards, and then keeps pixels painted without the hole: the library
+ * covers the film, in full or in part, until something else moves. Opacity
+ * rather than transform, which would also re-anchor the menus inside.
+ */
 export function setLibraryHole(picture: Box | null) {
   if (!library) return;
+  library.style.willChange = picture ? "opacity" : "";
   library.style.clipPath = picture ? `path(evenodd, "${holePath(picture, { width: window.innerWidth, height: window.innerHeight })}")` : "";
 }
 
