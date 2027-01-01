@@ -11,7 +11,7 @@
     font-size: var(--fs-sm);
   }
   .titlebar__filename {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
   }
   .titlebar__btn {
     width: 32px;
