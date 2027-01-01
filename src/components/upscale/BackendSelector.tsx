@@ -5,7 +5,6 @@ import {
   Download,
   Trash2,
   Check,
-  X,
 } from "lucide-react";
 import { RefreshMorphIcon } from "../common/RefreshMorphIcon";
 import { ChevronMorphIcon } from "../common/ChevronMorphIcon";
@@ -286,6 +285,26 @@ export const BackendSelector: React.FC<BackendSelectorProps> = React.memo(({
         </div>
       )}
 
+      {/* Outside the fold: the switch above and the buttons in this header work
+          while the card is closed, and their errors have to be seen then too. */}
+      {errorMessage && !isDownloadingEngine && (
+        <div
+          role="alert"
+          className="upscale-error-notice"
+          style={{
+            color: "var(--danger-text)",
+            fontSize: "var(--fs-xs)",
+            lineHeight: 1.5,
+            padding: "8px 12px",
+            borderRadius: "var(--radius-control, 7px)",
+            background: "var(--danger-surface)",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {errorMessage}
+        </div>
+      )}
+
       <div
         id={backendContentId}
         className={`collapse-fold ${isOpen ? "collapse-fold--open" : ""}`}
@@ -306,17 +325,10 @@ export const BackendSelector: React.FC<BackendSelectorProps> = React.memo(({
               />
             )}
 
-            {engineSuccessMessage && !isDownloadingEngine && !showDownloadBar && (
+            {engineSuccessMessage && !errorMessage && !isDownloadingEngine && !showDownloadBar && (
               <div className="badge badge--success" style={BANNER_BADGE_STYLE}>
                 <Check size={15} strokeWidth={2.5} />
                 <span>{engineSuccessMessage}</span>
-              </div>
-            )}
-
-            {errorMessage && !isDownloadingEngine && !isFinished && !engineSuccessMessage && (
-              <div className="badge badge--danger" style={BANNER_BADGE_STYLE}>
-                <X size={15} />
-                <span>{errorMessage}</span>
               </div>
             )}
 

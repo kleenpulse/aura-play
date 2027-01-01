@@ -770,6 +770,7 @@ export interface TranslationDict {
       downloadMismatch: string;
       downloadsDisabled: string;
       upscaleBusy: string;
+      filterFailed: string;
       btnUpdateEngine: string;
       trtRebuildBadge: string;
       trtRebuildRequired: string;

@@ -216,7 +216,8 @@ export const GlassHud: React.FC<GlassHudProps> = ({
 
   if (!osdText) return null;
 
-  const isMultiline = osdText.includes("\n");
+  // One line is cut off where it ends, and an error has to be read to its end.
+  const isMultiline = osdText.includes("\n") || (isOsdError && osdText.length > 60);
 
   return (
     <div

@@ -130,7 +130,7 @@ export const HOTKEY_ACTIONS: HotkeyAction[] = [
   { id: "openFile", label: "Открыть файл", defaultKeys: DEFAULT_HOTKEYS["openFile"], category: "playlist" },
 
   // Апскейлинг 4K (до 9 моделей)
-  { id: "upscaleStats", label: "Статус и статистика 4K AI", defaultKeys: DEFAULT_HOTKEYS["upscaleStats"], category: "upscaling" },
+  { id: "upscaleStats", label: "Статус и статистика AI-апскейлинга", defaultKeys: DEFAULT_HOTKEYS["upscaleStats"], category: "upscaling" },
   { id: "upscaleOff", label: "Апскейлинг: Выключить", defaultKeys: DEFAULT_HOTKEYS["upscaleOff"], category: "upscaling" },
   { id: "upscaleFavorite", label: "Апскейлинг: Избранная модель (вкл/выкл)", defaultKeys: DEFAULT_HOTKEYS["upscaleFavorite"], category: "upscaling" },
   { id: "upscaleNet1", label: "Апскейлинг: Нейросеть #1", defaultKeys: DEFAULT_HOTKEYS["upscaleNet1"], category: "upscaling" },
