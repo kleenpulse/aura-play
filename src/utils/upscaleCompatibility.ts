@@ -34,6 +34,7 @@ export function upscaleErrorMessage(error: unknown, dict: TranslationDict): stri
   if (text.includes("UPSCALE_BUSY")) return ui.upscaleBusy;
   if (text.includes("UPSCALE_DOWNLOADS_DISABLED")) return ui.downloadsDisabled;
   if (text.includes("UPSCALE_NO_MODELS")) return ui.noModelsDesc;
+  if (text.includes("UPSCALE_MODEL_MISSING")) return ui.modelMissing;
   if (text.includes("AI_FILTER_FAILED")) return ui.filterFailed;
   return text;
 }

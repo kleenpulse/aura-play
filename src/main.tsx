@@ -10,6 +10,7 @@ import { initQuietScrollbars } from "./utils/quietScrollbars";
 import { applyPlayerTheme } from "./theme/colors";
 import { initSurfaceHierarchy } from "./theme/surfaceHierarchy";
 import { mayChangeSettings } from "./theme/syncMarker";
+import { startUpscaling } from "./utils/keepUpscaling";
 import {
   hydrateUiSettingsFromDisk,
   initUiSettingsAutoSync,
@@ -53,8 +54,7 @@ if (typeof document !== "undefined") {
   } else {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
-    // Сбрасываем апскейлинг по умолчанию (выключен при каждом запуске плеера)
-    localStorage.setItem("l-mpv-upscale-mode", "off");
+    startUpscaling();
   }
 
   const runtimeWindow = window as Window & {

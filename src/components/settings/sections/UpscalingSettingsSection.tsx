@@ -1,6 +1,7 @@
 import { backendReady, backendNeedsUpdate, upscaleErrorMessage, withUsableModel } from "../../../utils/upscaleCompatibility";
 import { useUpscaleLiveState } from "../../../utils/upscaleLive";
 import { upscaleLiveLine } from "../../../utils/upscaleLiveText";
+import { KeepUpscalingSetting } from "./KeepUpscalingSetting";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import React, { useState, useEffect, useCallback, useRef, useId } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -655,6 +656,7 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
             {isAiActive ? dict.settings.upscaling.statusOn : dict.settings.upscaling.statusOff}
           </button>
         </div>
+        <KeepUpscalingSetting />
       </div>
 
       {/* 2. Настройка бэкенда инференса (DirectML / TensorRT) и скачивание движка с прогресс-баром */}

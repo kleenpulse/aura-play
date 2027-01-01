@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { lostShare, newsOf, setUpscaleLive, UPSCALE_IDLE, withVerdict, type UpscaleLive } from "../utils/upscaleLive";
 import { upscaleLiveLine, upscaleLiveText } from "../utils/upscaleLiveText";
+import { setUpscalingHere } from "../utils/upscalingSwitch";
 import { showOsd } from "./useOsd";
 
 /** The wait before the next look, by what the last one saw. After the others nothing changes any more. */
@@ -71,7 +72,10 @@ export function useUpscaleLive(): void {
       timer = window.setTimeout(look, NEXT_LOOK_MS.off);
     };
 
-    const listening = listen<boolean>("upscale-changed", ({ payload }) => start(payload));
+    const listening = listen<boolean>("upscale-changed", ({ payload }) => {
+      setUpscalingHere(payload);
+      start(payload);
+    });
     return () => {
       watch += 1;
       window.clearTimeout(timer);
