@@ -152,7 +152,7 @@ pub fn switch_upscale_network_hotkey_impl(
 
         if !is_installed {
             let _ = mpv.disable_ai_upscale();
-            return Err(format!("Движок {} еще не установлен.", chosen_backend));
+            return Err(format!("UPSCALE_RUNTIME_UPDATE:{}", chosen_backend));
         }
 
         ensure_inference_environment();
@@ -182,7 +182,7 @@ pub fn open_models_folder_impl() -> Result<(), String> {
     Command::new("explorer.exe")
         .arg(&dir)
         .spawn()
-        .map_err(|e| format!("Не удалось открыть Проводник: {}", e))?;
+        .map_err(|e| format!("Could not open Explorer: {}", e))?;
     Ok(())
 }
 
@@ -192,7 +192,7 @@ pub fn open_inference_folder_impl() -> Result<(), String> {
     Command::new("explorer.exe")
         .arg(&dir)
         .spawn()
-        .map_err(|e| format!("Не удалось открыть Проводник: {}", e))?;
+        .map_err(|e| format!("Could not open Explorer: {}", e))?;
     Ok(())
 }
 

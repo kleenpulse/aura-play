@@ -268,9 +268,9 @@ pub fn verify_downloaded_archive(
     archive_path: &Path,
 ) -> Result<(), String> {
     let meta = fs::metadata(archive_path)
-        .map_err(|e| format!("Не найден скачанный архив {}: {}", archive_name, e))?;
+        .map_err(|e| format!("The downloaded archive {} is missing: {}", archive_name, e))?;
     if !meta.is_file() || meta.len() == 0 {
-        return Err(format!("Скачанный архив {} пуст или поврежден", archive_name));
+        return Err(format!("The downloaded archive {} is empty or damaged", archive_name));
     }
 
     if let Some(archives) = contract.get("archives").and_then(|a| a.as_object()) {
@@ -281,7 +281,7 @@ pub fn verify_downloaded_archive(
         if let Some(expected_size) = entry.get("size").and_then(|v| v.as_u64()) {
             if expected_size > 0 && meta.len() != expected_size {
                 return Err(format!(
-                    "UPSCALE_ARCHIVE_SIZE_MISMATCH:{archive_name} (ожидалось {expected_size}, получено {})",
+                    "UPSCALE_ARCHIVE_SIZE_MISMATCH:{archive_name} (expected {expected_size}, got {})",
                     meta.len()
                 ));
             }

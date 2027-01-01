@@ -95,25 +95,25 @@ pub fn run_command_with_timeout(
 ) -> Result<std::process::Output, String> {
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("Ошибка запуска процесса: {}", e))?;
+    let mut child = cmd.spawn().map_err(|e| format!("Could not start the process: {}", e))?;
     let start = std::time::Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(_)) => {
-                return child.wait_with_output().map_err(|e| format!("Ошибка чтения вывода: {}", e));
+                return child.wait_with_output().map_err(|e| format!("Could not read its output: {}", e));
             }
             Ok(None) => {
                 if start.elapsed() > timeout {
                     let _ = child.kill();
                     let _ = child.wait();
-                    return Err(format!("Таймаут выполнения процесса ({} сек)", timeout.as_secs()));
+                    return Err(format!("The process took longer than {} s", timeout.as_secs()));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(40));
             }
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("Ошибка ожидания процесса: {}", e));
+                return Err(format!("Could not wait for the process: {}", e));
             }
         }
     }
@@ -337,7 +337,7 @@ fn detect_system_gpu_uncached() -> GpuHardwareInfo {
     }
 
         GpuHardwareInfo {
-        name: "Универсальный GPU".to_string(),
+        name: "Unknown graphics card".to_string(),
         vendor: "Unknown".to_string(),
         vendor_id: 0,
         device_id: 0,

@@ -288,7 +288,7 @@ fn extract_trtexec_errors(log_txt: &str, exit_code: Option<i32>) -> String {
         rev_lines.reverse();
         let joined = rev_lines.join("\n");
         if joined.is_empty() {
-            format!("Процесс trtexec завершился с кодом ошибки {:?}", exit_code)
+            format!("trtexec ended with the error code {:?}", exit_code)
         } else {
             joined
         }
@@ -311,10 +311,10 @@ fn run_trtexec_build(
     ]);
 
     let log_file = std::fs::File::create(opts.build_log_path)
-        .map_err(|e| format!("Не удалось создать файл журнала компиляции: {}", e))?;
+        .map_err(|e| format!("Could not create the build log: {}", e))?;
     let log_err = log_file
         .try_clone()
-        .map_err(|e| format!("Не удалось дублировать дескриптор файла журнала: {}", e))?;
+        .map_err(|e| format!("Could not open the build log twice: {}", e))?;
 
     cmd.stdout(log_file);
     cmd.stderr(log_err);
@@ -339,7 +339,7 @@ fn run_trtexec_build(
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("Ошибка запуска процесса trtexec: {}", e))?;
+        .map_err(|e| format!("Could not start trtexec: {}", e))?;
     let _child_reg = ChildProcessRegistration::register(&child);
 
     let start = std::time::Instant::now();
@@ -348,7 +348,7 @@ fn run_trtexec_build(
         if SHUTTING_DOWN.load(Ordering::Relaxed) {
             let _ = child.kill();
             let _ = child.wait();
-            return Err("Компиляция TensorRT прервана в связи с завершением работы плеера.".to_string());
+            return Err("The build stopped because the player was closed.".to_string());
         }
         match child.try_wait() {
             Ok(Some(status)) => return Ok(status),
@@ -357,7 +357,7 @@ fn run_trtexec_build(
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(
-                        "Компиляция TensorRT движка превысила лимит 15 минут и была принудительно остановлена."
+                        "The build needed more than 15 minutes and was stopped."
                             .to_string(),
                     );
                 }
@@ -366,7 +366,7 @@ fn run_trtexec_build(
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("Ошибка ожидания процесса trtexec: {}", e));
+                return Err(format!("Could not wait for trtexec: {}", e));
             }
         }
     }
@@ -497,7 +497,7 @@ pub async fn precompile_model_engine_1080p_impl(
         .is_err()
     {
         return Err(
-            "Компиляция TensorRT (.engine) уже выполняется в другом потоке. Дождитесь завершения текущей сборки."
+            "Another engine is being built. Wait until it is ready."
                 .to_string(),
         );
     }
@@ -505,7 +505,7 @@ pub async fn precompile_model_engine_1080p_impl(
 
     let gpu = detect_system_gpu();
     if !gpu.supports_tensorrt {
-        return Err("Предварительная компиляция TensorRT (.engine) доступна только для видеокарт NVIDIA RTX/GTX.".to_string());
+        return Err("Engines can only be built on NVIDIA RTX and GTX graphics cards.".to_string());
     }
 
     let inf_dir = get_inference_dir();
@@ -513,7 +513,7 @@ pub async fn precompile_model_engine_1080p_impl(
     let trt_dll_path = inf_dir.join("aji_trt.dll");
 
     if !trtexec_path.exists() || !trt_dll_path.exists() {
-        return Err("Библиотеки TensorRT (trtexec.exe, aji_trt.dll) не найдены в inference/. Нажмите «Скачать движок» перед оптимизацией.".to_string());
+        return Err("The TensorRT libraries (trtexec.exe, aji_trt.dll) are missing in inference/. Press Download engine first.".to_string());
     }
 
     super::config::ensure_inference_environment();
@@ -635,7 +635,7 @@ pub async fn precompile_model_engine_1080p_impl(
         ensure_onnx_model_fp16(&onnx_path_fp16, &inf_dir_fp16);
     })
     .await
-    .map_err(|e| format!("Ошибка задачи проверки FP16: {}", e))?;
+    .map_err(|e| format!("The FP16 check of the model stopped: {}", e))?;
 
     // Подготавливаем команду сборки TensorRT движка
     let model_stem = filename
@@ -738,7 +738,7 @@ pub async fn precompile_model_engine_1080p_impl(
         run_trtexec_build(&opts)
     })
     .await
-    .map_err(|e| format!("Ошибка потока выполнения сборщика: {}", e))??;
+    .map_err(|e| format!("The build stopped: {}", e))??;
 
     drop(monitor_guard);
     let _ = monitor_handle.await;
@@ -807,7 +807,7 @@ pub async fn precompile_model_engine_1080p_impl(
                 run_trtexec_build(&opts)
             })
             .await
-            .map_err(|e| format!("Ошибка потока выполнения сборщика: {}", e))??;
+            .map_err(|e| format!("The build stopped: {}", e))??;
 
             drop(monitor_fallback_guard);
             let _ = monitor_fallback.await;
@@ -841,7 +841,7 @@ pub async fn precompile_model_engine_1080p_impl(
             },
         );
 
-        return Err(format!("Ошибка компиляции TensorRT: {}", err_detail));
+        return Err(format!("trtexec could not build the engine: {}", err_detail));
     }
 
     // Проверяем фактическое создание файла движка на диске и его ненулевой размер
@@ -852,7 +852,7 @@ pub async fn precompile_model_engine_1080p_impl(
 
     if !engine_created {
         let err_detail =
-            "Файл движка TensorRT (.engine) не был создан или имеет нулевой размер."
+            "The engine file was not created, or it is empty."
                 .to_string();
         let _ = std::fs::remove_file(&save_engine_path);
         let _ = std::fs::remove_file(&tcache);
@@ -869,7 +869,7 @@ pub async fn precompile_model_engine_1080p_impl(
             },
         );
 
-        return Err(format!("Ошибка компиляции TensorRT: {}", err_detail));
+        return Err(format!("trtexec could not build the engine: {}", err_detail));
     }
 
     spawn_build_task(&operation, &vram_guard, move || {
@@ -922,7 +922,7 @@ pub async fn precompile_model_engine_1080p_impl(
         "[L-MPV][Upscale] Модель {} успешно скомпилирована для 1080p.",
         filename
     );
-    Ok(format!("Модель {} успешно оптимизирована для 1080p!", filename))
+    Ok(format!("{} is ready for 1080p films", filename))
 }
 
 /// Проверяет разрядность тензоров ONNX модели и при необходимости преобразует FP32 в FP16.
