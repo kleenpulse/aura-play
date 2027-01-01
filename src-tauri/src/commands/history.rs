@@ -357,46 +357,44 @@ pub fn save_current_playback_position(
 }
 
 /// Фоновое ожидание готовности воспроизведения нового файла и безопасный сброс свойства `start` в `none`.
+/// Вызывается после установки `start` и до команды mpv, переключающей файл.
 ///
 /// Гарантирует, что:
 /// 1. Мы не сбросим `start` раньше времени, пока ещё играет предыдущий файл.
-/// 2. Мы дождёмся, пока именно целевой файл (`target_path`) начнёт декодироваться (`time-pos` доступен).
+/// 2. Мы дождёмся, пока начнёт декодироваться (`time-pos` доступен) первая новая запись плейлиста.
 /// 3. После применения сохранённой позиции `start` возвращается в `none`, чтобы последующие файлы
 ///    плейлиста стартовали с начала (0:00).
 pub fn schedule_clear_start(
     mpv: Arc<MpvManager>,
-    target_path: String,
-    start_value: String,
     resume_generation: u64,
 ) {
+    // mpv answers with six digits in its own spelling: "50.000" reads back as "50",
+    // "1234.567" as "1234.57". Only its own answer can be recognised later.
+    let Ok(start_value) = mpv.get_property_string("start") else { return; };
     if start_value == "none" {
         return;
     }
+    // The entry tells the new showing from the old one where the path cannot: the same file
+    // may be opened again while it plays, and mpv skips a file that is gone from the disk.
+    let previous_entry = super::ebu128::playing_entry(&mpv).ok();
     let playback = Arc::downgrade(&mpv);
     std::thread::Builder::new()
         .name("lmpv-clear-start".to_string())
         .spawn(move || {
-            let norm_target = normalize_history_path(&target_path);
             let began = std::time::Instant::now();
-            let mut file_matched = false;
             loop {
                 let Some(mpv) = playback.upgrade() else { return; };
                 {
                     // Validate and clear under the same lock as setting start/loadfile.
                     let Ok(_transition) = super::dir_scan::lock_open_transition() else { return; };
                     if RESUME_START_GENERATION.load(std::sync::atomic::Ordering::SeqCst) != resume_generation { return; }
-                    if let Ok(cur_path) = mpv.get_property_string("path") {
-                        if !cur_path.trim().is_empty() {
-                            if normalize_history_path(&cur_path) == norm_target {
-                                file_matched = true;
-                                if mpv.get_property_double("time-pos").is_ok() {
-                                    if mpv.get_property_string("start").is_ok_and(|value| value == start_value) {
-                                        let _ = mpv.set_property_string("start", "none");
-                                    }
-                                    return;
-                                }
-                            } else if file_matched { return; }
+                    let new_entry = super::ebu128::playing_entry(&mpv)
+                        .is_ok_and(|entry| previous_entry.as_ref() != Some(&entry));
+                    if new_entry && mpv.get_property_double("time-pos").is_ok() {
+                        if mpv.get_property_string("start").is_ok_and(|value| value == start_value) {
+                            let _ = mpv.set_property_string("start", "none");
                         }
+                        return;
                     }
                 }
                 drop(mpv);
@@ -452,8 +450,6 @@ pub fn apply_resume_start_exact(
     if is_resume {
         schedule_clear_start(
             state.mpv.clone(),
-            path.to_string(),
-            start_value,
             resume_generation,
         );
     }
@@ -613,6 +609,109 @@ mod tests {
                 assert_eq!(local["video.mkv"].completed, newer.completed);
             }
         }
+    }
+
+    /// 1300 seconds of silence, long enough for a position that mpv rounds, at the lowest rate it plays.
+    fn write_long_recording(path: &Path) {
+        const RATE: u32 = 2_000;
+        const SAMPLES: u32 = 1_300 * RATE;
+        let mut wav = Vec::with_capacity(44 + SAMPLES as usize);
+        wav.extend(b"RIFF");
+        wav.extend((36 + SAMPLES).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        for field in [1u16, 1] { wav.extend(field.to_le_bytes()); }
+        for field in [RATE, RATE] { wav.extend(field.to_le_bytes()); }
+        for field in [1u16, 8] { wav.extend(field.to_le_bytes()); }
+        wav.extend(b"data");
+        wav.extend(SAMPLES.to_le_bytes());
+        wav.resize(44 + SAMPLES as usize, 128);
+        std::fs::write(path, wav).unwrap();
+    }
+
+    #[test]
+    fn a_resume_position_is_used_once_and_only_by_its_own_file() {
+        use std::sync::atomic::Ordering;
+        let Some(mpv) = MpvManager::for_tests(&[("keep-open", "yes")]) else { return; };
+        let mpv = Arc::new(mpv);
+        let dir = std::env::temp_dir().join(format!("aura_resume_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        for name in ["1.wav", "2.wav", "3.wav"] { write_long_recording(Path::new(&file(name))); }
+        let load = |name: &str, how: &str| {
+            format!("loadfile \"{}\" {how}", super::super::types::escape_mpv_path(&file(name)))
+        };
+        let run = |commands: &[String]| for command in commands { mpv.command(command).unwrap(); };
+        // What opening a file and moving through the queue do: set `start`, arm the clean-up, switch.
+        let arm = |position: f64| {
+            let generation = RESUME_START_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+            mpv.set_property_string("start", &format!("{position:.3}")).unwrap();
+            schedule_clear_start(mpv.clone(), generation);
+        };
+        let resume = |position: f64, commands: &[String]| {
+            let _transition = super::super::dir_scan::lock_open_transition().unwrap();
+            arm(position);
+            run(commands);
+        };
+        let start = || mpv.get_property_string("start").unwrap();
+        // Waits for a file to play, as a showing other than `previous`; returns where it is and its entry.
+        let playing = |name: &str, previous: &str| {
+            let began = std::time::Instant::now();
+            loop {
+                let path = mpv.get_property_string("path").unwrap_or_default();
+                let entry = super::super::ebu128::playing_entry(&mpv).unwrap_or_default();
+                if normalize_history_path(&path) == normalize_history_path(&file(name)) && !entry.is_empty() && entry != previous {
+                    if let Ok(position) = mpv.get_property_double("time-pos") { return (position, entry); }
+                }
+                assert!(began.elapsed().as_secs() < 20, "{name} never played, mpv is at {path:?}");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let used_up = || {
+            let began = std::time::Instant::now();
+            while start() != "none" {
+                assert!(began.elapsed().as_secs() < 5, "`start` is still {}", start());
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let resumed_at = |found: f64, position: f64| (position - 1.0..position + 20.0).contains(&found);
+
+        let mut entry = String::new();
+        for position in [50.0, 1_234.567] {
+            resume(position, &[load("1.wav", "replace"), load("2.wav", "append")]);
+            let (found, first) = playing("1.wav", &entry);
+            assert!(resumed_at(found, position), "resumed at {found} instead of {position}");
+            used_up();
+            run(&["seek 1299.8 absolute+exact".to_string()]);
+            let (found, second) = playing("2.wav", &first);
+            assert!(found < 20.0, "the next file of the queue began at {found}");
+
+            // The same file opened again while it plays, by an mpv that is slow to switch:
+            // the showing that is still on must not use the position up.
+            resume(position, &[load("1.wav", "replace")]);
+            let (_, showing) = playing("1.wav", &second);
+            used_up();
+            arm(position);
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            assert_ne!(start(), "none", "the old showing used the position up");
+            run(&[load("1.wav", "replace")]);
+            let (found, again) = playing("1.wav", &showing);
+            assert!(resumed_at(found, position), "opened again at {found} instead of {position}");
+            used_up();
+            entry = again;
+        }
+
+        // A file that is gone from the disk: mpv skips it, and its position must not travel on.
+        run(&[load("gone.wav", "append"), load("2.wav", "append"), load("3.wav", "append")]);
+        resume(50.0, &["playlist-next".to_string()]);
+        let (_, second) = playing("2.wav", &entry);
+        used_up();
+        run(&["seek 1299.8 absolute+exact".to_string()]);
+        let (found, _) = playing("3.wav", &second);
+        assert!(found < 20.0, "a file further down the queue began at {found}");
+
+        drop(mpv);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

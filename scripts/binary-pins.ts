@@ -8,9 +8,11 @@
  * own digest, then run `bun scripts/fetch-binaries.ts --print <archive>` and
  * paste the numbers here in one commit.
  *
- * libmpv comes from a daily build that its publisher deletes after about a
- * month. When the archive URL is gone the file hash still holds: pass a
- * folder that has a saved copy with `--from <dir>`, or move the pin.
+ * libmpv must be the build named in scripts/animejanai-dependencies.json: the
+ * upscale filter is compiled into it, and the downloaded upscale runtime only
+ * works with that build (scripts/upscale-pins.test.ts). If its archive URL is
+ * ever gone the file hash still holds: pass a folder that has a saved copy
+ * with `--from <dir>`.
  */
 
 export type PinnedBinary = {
@@ -35,17 +37,17 @@ export type PinnedBinary = {
 export const BINARY_PINS: readonly PinnedBinary[] = [
   {
     as: "libmpv-2.dll",
-    what: "libmpv, mpv git 6a98198312 (zhongfly/mpv-winbuild, LGPL configuration)",
-    licence: "LGPL-2.1-or-later",
+    what: "libmpv with the vf_animejanai upscale filter, mpv git 484611bce0 (the-database/mpv-winbuild)",
+    licence: "GPL-3.0-or-later",
     archive: {
-      url: "https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-03-6a98198312/mpv-dev-lgpl-x86_64-20261203-git-6a98198312.7z",
-      size: 29_291_282,
-      sha256: "f49cbdb00a14fca72266cf5bee8c123f9d42012bb9ab803ec4a6c1ace6b9e435",
+      url: "https://github.com/the-database/mpv-winbuild/releases/download/2026-11-09-484611bce0/mpv-dev-x86_64-20261109-git-484611bce0.7z",
+      size: 33_056_745,
+      sha256: "cd6acd8eb8a78dfad66a55ff2b1bbb2474b77b945311b3919824c3ef83ce6490",
     },
     file: {
       path: "libmpv-2.dll",
-      size: 102_512_640,
-      sha256: "2e6f50d5ffa2d6ac2b9246aa13e0ea9d6f7ddb65d120846c7f1dbd63baefe895",
+      size: 122_912_768,
+      sha256: "60aaf55b0a152d30ff6d32787a1aed4546c74bd14bc04d13609e4c18ccadce71",
     },
   },
   {

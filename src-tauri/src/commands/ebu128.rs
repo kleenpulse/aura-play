@@ -155,7 +155,7 @@ impl Selection {
     }
 }
 
-fn playing_entry(mpv: &MpvManager) -> Result<String, String> {
+pub(super) fn playing_entry(mpv: &MpvManager) -> Result<String, String> {
     let position = mpv.get_property_string("playlist-playing-pos")?;
     mpv.get_property_string(&format!("playlist/{position}/id"))
 }

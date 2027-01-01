@@ -1,4 +1,6 @@
-import { backendReady, backendNeedsUpdate, upscaleErrorMessage } from "../../../utils/upscaleCompatibility";
+import { backendReady, backendNeedsUpdate, upscaleErrorMessage, withUsableModel } from "../../../utils/upscaleCompatibility";
+import { useUpscaleLiveState } from "../../../utils/upscaleLive";
+import { upscaleLiveLine } from "../../../utils/upscaleLiveText";
 import { useTranslation } from "../../../i18n/LanguageContext";
 import React, { useState, useEffect, useCallback, useRef, useId } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -363,15 +365,22 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
       return;
     }
     const previous = settings;
-    const updated: UpscaleSettings = { ...previous, ...partial };
+    const requested: UpscaleSettings = { ...previous, ...partial };
     setErrorMessage(null);
-    if (updated.mode === "ai" && !backendReady(status, updated.backend)) {
+    if (requested.mode === "ai" && !backendReady(status, requested.backend)) {
       setErrorMessage(status?.player_update_required ? dict.settings.upscaling.playerUpdateRequired
-        : backendNeedsUpdate(status, updated.backend) ? dict.settings.upscaling.runtimeUpdateRequired
-        : dict.settings.upscaling.errNeedBackend(updated.backend));
+        : backendNeedsUpdate(status, requested.backend) ? dict.settings.upscaling.runtimeUpdateRequired
+        : dict.settings.upscaling.errNeedBackend(requested.backend));
       return;
     }
     applyingSettingsRef.current = true;
+    const shown = status?.models ?? [];
+    // Models may have been copied into the folder since this page was opened.
+    const models = requested.mode === "ai"
+      ? await invoke<ModelFileItem[]>("scan_onnx_models").catch(() => shown)
+      : shown;
+    if (models.length !== shown.length) void refreshStatus();
+    const updated = withUsableModel(requested, models, favoriteModel);
     persistSettings(updated);
     try {
       await invoke("apply_upscale_settings", { settings: updated });
@@ -457,8 +466,8 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     setEngineSuccessMessage(null);
     setErrorMessage(null);
     try {
-      const res = await invoke<string>("delete_inference_engine", { backend: settings.backend });
-      setEngineSuccessMessage(dict.settings.upscaling.successRemoveLibs(res));
+      await invoke("delete_inference_engine", { backend: settings.backend });
+      setEngineSuccessMessage(dict.settings.upscaling.successRemoveLibs(""));
 
       // Если режим AI был включен с этим движком, отключаем его
       if (settings.mode === "ai") {
@@ -492,11 +501,11 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
     setErrorMessage(null);
     setEngineSuccessMessage(null);
     try {
-      const res = await invoke<string>("precompile_model_engine_1080p", {
+      await invoke("precompile_model_engine_1080p", {
         slot: model.slot,
         filename: model.filename,
       });
-      setEngineSuccessMessage(dict.settings.upscaling.successOptimized(res));
+      setEngineSuccessMessage(dict.settings.upscaling.successCompile(model.filename));
       await refreshStatus();
     } catch (err) {
       console.error(dict.settings.upscaling.errModelCompile, err);
@@ -616,13 +625,14 @@ export const UpscalingSettingsSection: React.FC<UpscalingSettingsSectionProps> =
   }, [recordingActionId]);
 
   const isAiActive = settings.mode === "ai";
+  const liveLine = upscaleLiveLine(useUpscaleLiveState());
 
   return (
     <div className="settings-stack">
       {/* 1. Выбор основного режима работы */}
       <div className="glass-section settings-group-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-          <div style={{ flex: 1, minWidth: 0 }}><SectionHeader icon={<Zap size={16} />} title={dict.settings.upscaling.modeTitle} desc={dict.settings.upscaling.modeDesc} /></div>
+          <div style={{ flex: 1, minWidth: 0 }}><SectionHeader icon={<Zap size={16} />} title={dict.settings.upscaling.modeTitle} desc={(isAiActive && liveLine) || dict.settings.upscaling.modeDesc} /></div>
 
           {/* Интерактивная кнопка-тумблер Включен / Выключен */}
           <button

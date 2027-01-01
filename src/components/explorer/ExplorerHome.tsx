@@ -1,8 +1,9 @@
 /**
  * The Explorer: Aura play's home screen. You tell it where your media lives
- * (Add folder, per section) and it groups it: Home, Videos (Folders | All
- * videos), Music (Songs | Folders), and your playlists. Where you are reads
- * from the section down ("Videos › A good day"), never from a drive.
+ * (Add folder, per section) and it groups it: Home, Videos (folders and single
+ * videos together; the tabs Folders | All videos are a setting), Music (Songs |
+ * Folders), and your playlists. Where you are reads from the section down
+ * ("Videos › A good day"), never from a drive.
  *
  * Keyboard: typing anywhere searches, arrows move between tiles, Enter
  * plays or opens, Backspace goes up, Alt+arrows and mouse buttons 4/5 go
@@ -37,11 +38,13 @@ import {
 import { libraryText } from "../../utils/libraryText";
 import { expandMiniPlayer, isMiniPlayer, isMiniPlayerKey, registerLibrary, setMiniPlayer } from "../../utils/miniPlayer";
 import { savedPlaylistStore, type SavedPlaylist } from "../../utils/savedPlaylists";
+import { settleListing } from "../../utils/settleListing";
+import { useVideoTabs } from "../../utils/videoTabs";
 import { CrumbBar, type ExplorerLayout, type ExplorerSort, type TrailStep } from "./CrumbBar";
 import { HomeView } from "./HomeView";
 import { LibraryRail } from "./LibraryRail";
 import { SearchOverlay } from "./SearchOverlay";
-import { AskForFolder, SECTION_TABS, SectionHeader, type SectionTab } from "./SectionView";
+import { AskForFolder, SECTION_TABS, SectionHeader, currentTab, offeredTabs, type SectionTab } from "./SectionView";
 import { FolderTile, MediaTile, type TileHandlers } from "./Tiles";
 import "../../styles/explorer/explorer.css";
 
@@ -95,18 +98,27 @@ function useSectionContent(section: Section | null, tab: SectionTab, folders: re
   useEffect(() => {
     if (!section) return;
     let live = true;
-    const load =
-      tab === "folders"
-        ? Promise.all(roots.map((root) => libraryApi.list(root, section, false).catch(() => null))).then((lists) => ({
-            entries: mergeEntries(lists.flatMap((list) => (list ? [list.entries] : []))),
-            truncated: lists.some((list) => list?.truncated),
-          }))
-        : roots.length
-          ? libraryApi.all(section)
-          : Promise.resolve({ entries: [], truncated: false });
-    load
-      .then((found) => live && setContent({ key, ...found }))
-      .catch(() => live && setContent({ key, entries: [], truncated: false }));
+    const show = ({ entries, truncated }: Omit<SectionContent, "key">) => {
+      if (live) setContent({ key, entries, truncated });
+    };
+    const readFolders = async (thorough: boolean) => {
+      const lists = await Promise.all(roots.map((root) => libraryApi.list(root, section, false, thorough).catch(() => null)));
+      return {
+        entries: mergeEntries(lists.flatMap((list) => (list ? [list.entries] : []))),
+        truncated: lists.some((list) => list?.truncated),
+        unsure: lists.some((list) => list?.unsure),
+      };
+    };
+    const load = async () => {
+      if (tab !== "folders") {
+        show(roots.length ? await libraryApi.all(section) : { entries: [], truncated: false });
+        return;
+      }
+      const found = await readFolders(false);
+      show(found);
+      void settleListing(found, () => readFolders(true), show, () => live);
+    };
+    load().catch(() => show({ entries: [], truncated: false }));
     return () => {
       live = false;
     };
@@ -204,7 +216,9 @@ export function ExplorerHome({
 
   const section: Section | null = route.kind === "home" ? null : route.section;
   const sectionFolders = useMemo(() => (section && folders ? folders[section] : []), [folders, section]);
-  const tab = section ? tabs[section] : "folders";
+  const videoTabs = useVideoTabs();
+  const offered = section ? offeredTabs(section, videoTabs) : [];
+  const tab = section ? currentTab(offered, tabs[section]) : "folders";
   const sectionContent = useSectionContent(route.kind === "section" ? route.section : null, tab, sectionFolders, nav.version);
 
   const listing = route.kind === "folder" ? nav.listing : null;
@@ -508,6 +522,7 @@ export function ExplorerHome({
           {route.kind === "section" && (
             <SectionHeader
               section={route.section}
+              tabs={offered}
               tab={tab}
               onTab={(value) => {
                 setTabs((current) => ({ ...current, [route.section]: value }));

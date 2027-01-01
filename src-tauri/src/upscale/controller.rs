@@ -14,6 +14,8 @@ pub(super) struct AppliedState {
     pub(super) slot: u32,
     pub(super) filename: Option<String>,
     model_order: Vec<String>,
+    /// How much the network reads was worked out for this screen.
+    screen: (u32, u32),
 }
 static LAST_APPLIED: Mutex<Option<AppliedState>> = Mutex::new(None);
 
@@ -25,7 +27,8 @@ pub(super) fn remember_applied(backend: &str, slot: u32) {
     let models = super::config::scan_onnx_models_internal();
     let filename = models.iter().find(|model| model.slot == slot).map(|model| model.filename.clone());
     let model_order = models.into_iter().map(|model| model.filename).collect();
-    *LAST_APPLIED.lock().unwrap() = Some(AppliedState { backend: backend.to_owned(), slot, filename, model_order });
+    let screen = super::input_size::largest_screen();
+    *LAST_APPLIED.lock().unwrap() = Some(AppliedState { backend: backend.to_owned(), slot, filename, model_order, screen });
 }
 
 fn resolve_requested_slot(
@@ -43,6 +46,7 @@ fn resolve_requested_slot(
 
 fn configuration_changed(previous: Option<&AppliedState>, backend: &str, models: &[super::types::ModelFileItem]) -> bool {
     previous.is_none_or(|previous| previous.backend != backend
+        || previous.screen != super::input_size::largest_screen()
         || !previous.model_order.iter().map(String::as_str).eq(models.iter().map(|model| model.filename.as_str())))
 }
 
@@ -71,6 +75,13 @@ pub fn force_frame_refresh(mpv: &MpvManager) {
     }
 }
 
+/// Not an `UPSCALE_` code on purpose: the interface answers those by going back
+/// to the previous selection, and here the previous filter may be gone too.
+fn filter_failed(detail: String) -> String {
+    eprintln!("[L-MPV][Upscale] {detail}");
+    format!("AI_FILTER_FAILED:{detail}")
+}
+
 /// Применение настроек апскейлинга к активному экземпляру mpv
 pub fn apply_upscale_settings_impl(
     mpv: &MpvManager,
@@ -78,6 +89,10 @@ pub fn apply_upscale_settings_impl(
 ) -> Result<(), String> {
     let operation = super::operation::try_acquire(&super::config::get_app_root_dir())?;
     let models = super::config::scan_onnx_models_internal();
+    if settings.mode == "ai" && models.is_empty() {
+        // The filter would start and pass every frame through unchanged.
+        return Err("UPSCALE_NO_MODELS".into());
+    }
     let active_slot = if settings.mode == "ai" {
         resolve_requested_slot(&models, settings.active_slot, &settings.selected_model)?
     } else {
@@ -105,16 +120,14 @@ pub fn apply_upscale_settings_impl(
         let conf_str = conf_path.to_string_lossy();
         ensure_inference_environment();
         let models_dir = get_models_dir();
-        if let Err(e) = mpv.set_hwdec_for_backend(&settings.backend) {
-            eprintln!("[L-MPV][Upscale] Не удалось установить hwdec: {}", e);
-        }
         mpv.enable_ai_upscale(
             &conf_str,
             &models_dir.to_string_lossy(),
             active_slot,
+            &settings.backend,
             backend_changed,
         )
-        .map_err(|e| format!("Включение апскейлинга не удалось: {}", e))?;
+        .map_err(filter_failed)?;
         force_frame_refresh(mpv);
     } else {
         mpv.disable_ai_upscale()?;
@@ -152,23 +165,21 @@ pub fn switch_upscale_network_hotkey_impl(
 
         if !is_installed {
             let _ = mpv.disable_ai_upscale();
-            return Err(format!("Движок {} еще не установлен.", chosen_backend));
+            return Err(format!("UPSCALE_RUNTIME_UPDATE:{}", chosen_backend));
         }
 
         ensure_inference_environment();
         let models_dir = get_models_dir();
         let conf_path = write_upscale_conf_locked(&operation, &chosen_backend, slot)?;
         let conf_str = conf_path.to_string_lossy();
-        if let Err(e) = mpv.set_hwdec_for_backend(&chosen_backend) {
-            eprintln!("[L-MPV][Upscale] Не удалось установить hwdec: {}", e);
-        }
         mpv.enable_ai_upscale(
             &conf_str,
             &models_dir.to_string_lossy(),
             slot,
+            &chosen_backend,
             backend_changed,
         )
-        .map_err(|e| format!("Включение апскейлинга не удалось: {}", e))?;
+        .map_err(filter_failed)?;
     }
 
     remember_applied(&chosen_backend, slot);
@@ -182,7 +193,7 @@ pub fn open_models_folder_impl() -> Result<(), String> {
     Command::new("explorer.exe")
         .arg(&dir)
         .spawn()
-        .map_err(|e| format!("Не удалось открыть Проводник: {}", e))?;
+        .map_err(|e| format!("Could not open Explorer: {}", e))?;
     Ok(())
 }
 
@@ -192,7 +203,7 @@ pub fn open_inference_folder_impl() -> Result<(), String> {
     Command::new("explorer.exe")
         .arg(&dir)
         .spawn()
-        .map_err(|e| format!("Не удалось открыть Проводник: {}", e))?;
+        .map_err(|e| format!("Could not open Explorer: {}", e))?;
     Ok(())
 }
 
@@ -219,7 +230,7 @@ mod identity_tests {
     #[test]
     fn changed_model_mapping_reloads_same_backend_native_configuration() {
         let previous = AppliedState { backend: "TensorRT".into(), slot: 1, filename: Some("a.onnx".into()),
-            model_order: vec!["a.onnx".into(), "b.onnx".into()] };
+            model_order: vec!["a.onnx".into(), "b.onnx".into()], screen: super::super::input_size::largest_screen() };
         assert!(!configuration_changed(Some(&previous), "TensorRT", &[model("a.onnx", 1), model("b.onnx", 2)]));
         assert!(configuration_changed(Some(&previous), "TensorRT", &[model("b.onnx", 1), model("a.onnx", 2)]));
         assert!(configuration_changed(Some(&previous), "DirectML", &[model("a.onnx", 1), model("b.onnx", 2)]));

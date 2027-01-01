@@ -15,6 +15,7 @@ mod elastic;
 mod explorer;
 mod library;
 mod living_subs;
+mod look_inside;
 mod oracle;
 mod oracle_credits;
 mod previously;

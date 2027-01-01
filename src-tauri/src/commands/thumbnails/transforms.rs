@@ -90,7 +90,9 @@ mod tests {
     #[test]
     fn copies_only_supported_geometric_filters() {
         assert_eq!(
-            super::geometric_filters("@up:animejanai=lib=x,@mirror:hflip,vflip,scale=400:200"),
+            super::geometric_filters(
+                "@cudaup:lavfi=graph=%30%format=nv12|p010,hwupload_cuda,@aji:animejanai=lib=%3%x,y,@mirror:hflip,vflip,scale=400:200"
+            ),
             "hflip,vflip,"
         );
     }

@@ -15,6 +15,7 @@ import {
   type Section,
   type TileRequest,
 } from "../utils/library";
+import { settleListing } from "../utils/settleListing";
 
 // ─── On screen ─────────────────────────────────────────
 
@@ -211,9 +212,11 @@ export function useExplorerNav(active: boolean) {
         const key = pathKey(result.path);
         if (!firstSeen.current.has(key)) firstSeen.current.set(key, result.lastSeen);
         const opened: ExplorerRoute = { kind: "folder", section: next.section, path: result.path };
+        const show = (found: LibraryListing) => setListing({ ...found, lastSeen: firstSeen.current.get(key) ?? found.lastSeen });
         commit(routeKey(opened), move);
-        setListing({ ...result, lastSeen: firstSeen.current.get(key) ?? result.lastSeen });
+        show(result);
         setRoute(opened);
+        void settleListing(result, () => libraryApi.list(result.path, next.section, false, true), show, () => sequence === request.current);
       } catch (failure) {
         if (sequence === request.current) setError(String(failure));
       } finally {

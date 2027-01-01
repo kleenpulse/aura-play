@@ -2,6 +2,8 @@ import { useVideoZoom } from "./hooks/useVideoZoom";
 import { AnimatePresence } from "motion/react";
 import { toggleAmbientMode } from "./utils/ambientPreviewQueue";
 import { upscaleErrorMessage } from "./utils/upscaleCompatibility";
+import { getUpscaleLive } from "./utils/upscaleLive";
+import { sizeText } from "./utils/upscaleLiveText";
 import {
   useState,
   useCallback,
@@ -17,6 +19,7 @@ import { listen, emit } from "@tauri-apps/api/event";
 import { usePlayerState } from "./contexts/PlayerStateContext";
 import { useOsd, showOsd } from "./hooks/useOsd";
 import { useAutoUpscale } from "./hooks/useAutoUpscale";
+import { useUpscaleLive } from "./hooks/useUpscaleLive";
 import { toggleElasticTime } from "./utils/elasticTime";
 import { toggleLivingSubs } from "./utils/livingSubs";
 import { toggleOracle } from "./utils/oracle";
@@ -624,6 +627,7 @@ function App() {
   ]);
 
   useAutoUpscale(mediaInfo?.path);
+  useUpscaleLive();
 
   // Защитный таймер безопасности (на случай долгого ответа декодера или ошибок)
   useEffect(() => {
@@ -1070,7 +1074,8 @@ function App() {
 
           // Если OSD со статистикой уже открыто, повторное нажатие хоткея скрывает его (toggle)
           const currentOsd = getOsdText();
-          if (currentOsd && currentOsd.startsWith("✨ 4K AI Upscaling")) {
+          const headline = dict.osd.upscaleStatsOff("").split(":")[0];
+          if (currentOsd?.startsWith(headline)) {
             clearOsd();
             break;
           }
@@ -1099,11 +1104,13 @@ function App() {
             }
 
             let videoStats = "";
-            if (mediaInfo?.width && mediaInfo?.height) {
-              const fpsText = mediaInfo.fps ? ` @ ${mediaInfo.fps.toFixed(2)} fps` : "";
-              videoStats = curLocale === "en"
-                ? `\nVideo: ${mediaInfo.width}×${mediaInfo.height}${fpsText} ➔ 4K UHD`
-                : `\nВидео: ${mediaInfo.width}×${mediaInfo.height}${fpsText} ➔ 4K UHD`;
+            const film = latestRef.current.mediaInfo;
+            if (film?.width && film?.height) {
+              const fpsText = film.fps ? ` @ ${film.fps.toFixed(2)} fps` : "";
+              // With the filter on, mediaInfo holds the size that comes out of it.
+              const { film: filmSize, result } = getUpscaleLive();
+              const sizes = sizeText(filmSize ?? [film.width, film.height]) + fpsText + (result ? ` ➔ ${sizeText(result)}` : "");
+              videoStats = curLocale === "en" ? `\nVideo: ${sizes}` : `\nВидео: ${sizes}`;
             }
 
             const message = dict.osd.upscaleStatsAi(slot, modelName, backendDesc, videoStats);

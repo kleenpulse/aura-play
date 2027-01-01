@@ -10,6 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AccordionSection } from "../components/AccordionSection";
 import { WindowSizeSection } from "../sections/WindowSizeSection";
 import { PreviousRestartSetting } from "../sections/PreviousRestartSetting";
+import { VideoTabsSetting } from "../sections/VideoTabsSetting";
 import { ContextMenuSettingsTab } from "./ContextMenuSettingsTab";
 import { SectionHeader } from "../components/SettingBlocks";
 import {
@@ -460,6 +461,7 @@ export function GeneralSettingsTab(props: GeneralSettingsTabProps) {
               </button>
             </div>
           </div>
+          <VideoTabsSetting cardStyle={cardStyle} />
         </div>
       </AccordionSection>
 

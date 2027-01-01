@@ -8,9 +8,6 @@ use std::path::PathBuf;
 /// Токен версии кэша, используемый aji для рантайма TensorRT в AnimeJaNai.
 pub const TRT_CACHE_VERSION: &str = "11.4.0";
 
-/// Хэш профиля оптимизации 1080p в aji.dll ("--builderOptimizationLevel=5 --optShapes=input:1x3x1080x1920 --skipInference").
-pub const TRT_1080P_PROFILE_HASH: &str = "780037328";
-
 /// Формирует точное имя файла скомпилированного 1080p движка TensorRT для заданной модели и GPU.
 pub fn expected_engine_1080p_filename(
     model_stem: &str,
@@ -18,9 +15,10 @@ pub fn expected_engine_1080p_filename(
     sm_suffix: &str,
 ) -> String {
     let crc = crc32_ieee(model_stem.as_bytes());
+    let profile_hash = super::input_size::full_hd_profile_hash();
     format!(
         "aji-{:08x}.{}.trt-{}.gpu-{}-{}.engine",
-        crc, TRT_1080P_PROFILE_HASH, TRT_CACHE_VERSION, gpu_clean, sm_suffix
+        crc, profile_hash, TRT_CACHE_VERSION, gpu_clean, sm_suffix
     )
 }
 
@@ -163,7 +161,7 @@ pub fn has_compiled_engine_for_model(
         (Some(g), Some(s)) => Some(expected_engine_1080p_filename(model_stem, g, s)),
         _ => None,
     };
-    let prefix_1080p = format!("aji-{:08x}.{}.", crc, TRT_1080P_PROFILE_HASH);
+    let prefix_1080p = format!("aji-{:08x}.{}.", crc, super::input_size::full_hd_profile_hash());
 
     if let Ok(entries) = fs::read_dir(models_dir) {
         for entry in entries.flatten() {
@@ -282,7 +280,7 @@ pub fn scan_onnx_models_internal() -> Vec<ModelFileItem> {
 
             let crc_stem = crc32_ieee(model_stem.as_bytes());
             let prefix = format!("aji-{:08x}.", crc_stem);
-            let prefix_1080p = format!("aji-{:08x}.{}.", crc_stem, TRT_1080P_PROFILE_HASH);
+            let prefix_1080p = format!("aji-{:08x}.{}.", crc_stem, super::input_size::full_hd_profile_hash());
             let expected_1080p = match (gpu_clean.as_deref(), sm_suffix.as_deref()) {
                 (Some(g), Some(s)) => Some(expected_engine_1080p_filename(model_stem, g, s)),
                 _ => None,
@@ -421,6 +419,7 @@ pub(super) fn write_upscale_conf_locked(
 ) -> Result<PathBuf, String> {
     let conf_path = operation.root().join("config/upscale.conf");
     let models = scan_onnx_models_internal();
+    let screen = super::input_size::largest_screen();
 
     let mut conf_content = format!(
         "[global]\n\
@@ -446,8 +445,8 @@ pub(super) fn write_upscale_conf_locked(
         conf_content.push_str(&format!(
             "[slot_{}]\n\
              profile_name={}\n\
-             chain_1_model_1_name={}\n\n",
-            model.slot, model.display_name, model_stem
+             {}\n",
+            model.slot, model.display_name, super::input_size::slot_chains(model_stem, screen)
         ));
     }
 
@@ -547,7 +546,7 @@ mod dependency_tests {
 
         assert!(
             has_compiled_engine_for_model(&temp_dir, stem, Some("rtx4070"), Some("sm8")),
-            "Точный 1080p движок с хэшем 780037328 должен распознаваться"
+            "Точный 1080p движок должен распознаваться"
         );
 
         let _ = fs::remove_dir_all(&temp_dir);

@@ -414,6 +414,25 @@ impl MpvManager {
             .to_string())
     }
 
+    /// A silent player without a window on the bundled library; `None` where that is not on disk.
+    #[cfg(test)]
+    pub(crate) fn for_tests(options: &[(&str, &str)]) -> Option<Self> {
+        let binaries = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+        if !binaries.join("libmpv-2.dll").exists() {
+            return None;
+        }
+        unsafe {
+            let api = Self::load_mpv_api(&binaries).unwrap();
+            let handle = (api.create)();
+            assert!(!handle.is_null());
+            for (name, value) in [("vo", "null"), ("ao", "null"), ("terminal", "no")].iter().chain(options) {
+                Self::set_option(&api, handle, name, value);
+            }
+            assert_eq!((api.initialize)(handle), 0);
+            Some(Self { handle: Mutex::new(handle), api, track_cache: Mutex::new(None) })
+        }
+    }
+
     /// Создание нового экземпляра менеджера mpv.
     pub fn new(portable_dir: &Path, saved_settings: &crate::commands::AppSettings) -> Result<Self, String> {
         unsafe {
@@ -874,6 +893,11 @@ impl MpvManager {
     ) -> Result<(), String> {
         if !matches!(mode, "auto-safe" | "auto-copy" | "no") {
             return Err(format!("Неизвестный режим декодирования: {mode}"));
+        }
+        // The upscaling filter depends on the decoder of its engine. The choice is
+        // saved all the same, and disable_ai_upscale() brings it back.
+        if self.get_property_string("vf").unwrap_or_default().contains("aji") {
+            return Ok(());
         }
         self.set_property_string("hwdec", mode)
     }
@@ -1884,12 +1908,24 @@ impl MpvManager {
         .unwrap_or_default()
     }
 
+    /// Takes out the upscaling filter and, if there is one, the step before it.
+    const REMOVE_UPSCALING: &'static str = "vf remove @aji,@cudaup";
+
+    /// TensorRT only reads pictures in the graphics card's CUDA memory. This step,
+    /// placed before the filter, carries the pictures there that the processor
+    /// decodes. Without it the filter puts them into D3D11 memory, and TensorRT dies
+    /// on the first one. Pictures that the card decodes are there already, and the
+    /// step cannot take them: mpv then drops it at the first picture, notes that in
+    /// its log and plays on with the filter alone.
+    const CARRY_TO_CUDA: &'static str = "@cudaup:lavfi=[format=nv12|p010,hwupload_cuda],";
+
     /// Активирует фильтр AI-апскейлинга AnimeJaNai в mpv или переключает слот инференса
     pub fn enable_ai_upscale(
         &self,
         conf_path: &str,
         models_dir: &str,
         slot: u32,
+        backend: &str,
         backend_changed: bool,
     ) -> Result<(), String> {
         crate::upscale::compatibility::mark_runtime_used();
@@ -1913,7 +1949,7 @@ impl MpvManager {
         // Файл статистики текущего состояния инференса в директории logs/
         let logs_dir = crate::upscale::config::get_logs_dir();
         let stats_path = logs_dir
-            .join("current_vf_ai.log")
+            .join(crate::upscale::live_state::STATS_FILE)
             .to_string_lossy()
             .replace('\\', "/");
 
@@ -1928,37 +1964,38 @@ impl MpvManager {
         let vf_list = self.get_property_string("vf").unwrap_or_default();
         let aji_present = vf_list.contains("aji");
 
-        // Фильтр создается заново только если он еще не добавлен или если сменился вычислительный бэкенд
-        if !aji_present || backend_changed {
-            if aji_present {
-                let _ = self.command("vf remove @aji");
-            }
-            // Полный набор параметров фильтра animejanai.
-            // ВАЖНО: Весь аргумент фильтра нужно обернуть в двойные кавычки ("..."),
-            // а внутренние пути экранировать (\"), чтобы парсер команд MPV не разбивал строку по пробелам в путях (например "Program Files").
-            let cmd_add = format!(
-                r#"vf add "@aji:animejanai=lib=\"{}\":conf=\"{}\":model-dir=\"{}\":rife-model-dir=\"{}\":trtexec=\"{}\":stats=\"{}\":slot={}""#,
-                aji_lib, norm_conf, norm_models_dir, rife_dir, trtexec, stats_path, slot
-            );
-            // Ошибку НЕ глушим: иначе OSD показывает «Включен», а фильтр в mpv не встаёт
-            // и диагностика невозможна (симптом: в логах пусто, картинки нет).
-            if let Err(e) = self.command(&cmd_add) {
-                eprintln!("[L-MPV][Upscale] Ошибка добавления фильтра animejanai: {}", e);
-                return Err(format!("Не удалось добавить фильтр апскейлинга в mpv: {}", e));
-            }
-        }
-
-        // Мгновенное переключение активного слота в AnimeJaNai
+        // A running filter changes its slot on the spot. With no film open there is
+        // no filter to ask, so its entry in the list is replaced instead: mpv then
+        // starts it with the next film, already in this slot.
         let cmd_slot = format!("vf-command aji slot {}", slot);
-        if let Err(e) = self.command(&cmd_slot) {
-            eprintln!("[L-MPV][Upscale] Ошибка переключения слота {}: {}", slot, e);
-            return Err(format!("Не удалось переключить слот апскейлинга на {}: {}", slot, e));
+        if aji_present && !backend_changed && self.command(&cmd_slot).is_ok() {
+            return Ok(());
         }
-        Ok(())
+        if aji_present {
+            let _ = self.command(Self::REMOVE_UPSCALING);
+        }
+        // Only while no filter is there: TensorRT dies on the first frame that comes
+        // from the D3D11 decoder, and this program then has no working connection to
+        // the graphics card until it is started again.
+        self.set_hwdec_for_backend(backend)?;
+        // The interface reads this file, and an old one tells of an earlier film.
+        let _ = std::fs::remove_file(&stats_path);
+        let carry = if backend == "TensorRT" { Self::CARRY_TO_CUDA } else { "" };
+        // Полный набор параметров фильтра animejanai.
+        // ВАЖНО: Весь аргумент фильтра нужно обернуть в двойные кавычки ("..."),
+        // а внутренние пути экранировать (\"), чтобы парсер команд MPV не разбивал строку по пробелам в путях (например "Program Files").
+        let cmd_add = format!(
+            r#"vf add "{}@aji:animejanai=lib=\"{}\":conf=\"{}\":model-dir=\"{}\":rife-model-dir=\"{}\":trtexec=\"{}\":stats=\"{}\":slot={}""#,
+            carry, aji_lib, norm_conf, norm_models_dir, rife_dir, trtexec, stats_path, slot
+        );
+        // Ошибку НЕ глушим: иначе OSD показывает «Включен», а фильтр в mpv не встаёт
+        // и диагностика невозможна (симптом: в логах пусто, картинки нет).
+        self.command(&cmd_add)
+            .map_err(|e| format!("mpv did not take the upscaling filter: {}", e))
     }
 
     /// Устанавливает hwdec в зависимости от выбранного бэкенда
-    pub fn set_hwdec_for_backend(&self, backend: &str) -> Result<(), String> {
+    fn set_hwdec_for_backend(&self, backend: &str) -> Result<(), String> {
         let hwdec = match backend {
             "TensorRT" => "nvdec",
             "DirectML" => "d3d11va",
@@ -1970,8 +2007,11 @@ impl MpvManager {
     /// Полностью отключает фильтр AI-апскейлинга в mpv, очищая видеоцепочку
     pub fn disable_ai_upscale(&self) -> Result<(), String> {
         let _ = self.command("vf-command aji slot 0");
-        let _ = self.command("vf remove @aji");
-        let _ = self.set_property_string("hwdec", "auto-safe");
+        let _ = self.command(Self::REMOVE_UPSCALING);
+        let chosen = crate::commands::AppSettings::load_portable().hwdec_mode;
+        if self.set_hwdec_mode(chosen.as_deref().unwrap_or("auto-safe")).is_err() {
+            let _ = self.set_property_string("hwdec", "auto-safe");
+        }
         Ok(())
     }
 
@@ -2285,6 +2325,30 @@ mod tests {
         }
 
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn the_upscaling_filter_never_runs_without_its_decoder() {
+        let Some(mpv) = MpvManager::for_tests(&[("hwdec", "auto-safe")]) else { return; };
+        let hwdec = || mpv.get_property_string("hwdec").unwrap();
+        let filters = || mpv.get_property_string("vf").unwrap();
+
+        mpv.enable_ai_upscale("upscale.conf", "models/onnx", 1, "TensorRT", false).unwrap();
+        assert_eq!(hwdec(), "nvdec");
+        let list = filters();
+        let (carry, filter) = (list.find("@cudaup:").unwrap(), list.find("@aji:").unwrap());
+        assert!(carry < filter, "the pictures must be in CUDA memory before the filter sees them: {list}");
+        mpv.set_hwdec_mode("no").unwrap();
+        assert_eq!(hwdec(), "nvdec", "the setting must wait until the filter is gone");
+        mpv.enable_ai_upscale("upscale.conf", "models/onnx", 1, "DirectML", true).unwrap();
+        assert_eq!(hwdec(), "d3d11va");
+        assert!(filters().contains("@aji:") && !filters().contains("cudaup"), "DirectML reads D3D11 memory");
+
+        mpv.disable_ai_upscale().unwrap();
+        assert_eq!(filters(), "");
+        assert_eq!(hwdec(), "auto-safe");
+        mpv.set_hwdec_mode("no").unwrap();
+        assert_eq!(hwdec(), "no");
     }
 
     #[test]

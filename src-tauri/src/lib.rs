@@ -404,6 +404,7 @@ pub fn run() {
             upscale::open_models_folder,
             upscale::open_inference_folder,
             upscale::apply_upscale_settings,
+            upscale::get_upscale_live_state,
             upscale::download_inference_engine,
             upscale::delete_inference_engine,
             upscale::switch_upscale_network_hotkey,

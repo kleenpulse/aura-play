@@ -29,7 +29,7 @@ pub fn extract_7z_archive(archive_path: &Path, dest_dir: &Path) -> Result<(), St
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("Не удалось запустить tar.exe: {}", e))?;
+        .map_err(|e| format!("Could not start tar.exe: {}", e))?;
 
     let start = std::time::Instant::now();
     let timeout = std::time::Duration::from_secs(120);
@@ -38,14 +38,14 @@ pub fn extract_7z_archive(archive_path: &Path, dest_dir: &Path) -> Result<(), St
             Ok(Some(_)) => {
                 break child
                     .wait_with_output()
-                    .map_err(|e| format!("Ошибка чтения вывода tar.exe: {}", e))?;
+                    .map_err(|e| format!("Could not read the output of tar.exe: {}", e))?;
             }
             Ok(None) => {
                 if start.elapsed() > timeout {
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(
-                        "Распаковка архива tar.exe превысила лимит времени (120 сек) и была принудительно остановлена."
+                        "tar.exe needed more than 120 s to unpack the archive and was stopped."
                             .to_string(),
                     );
                 }
@@ -54,14 +54,14 @@ pub fn extract_7z_archive(archive_path: &Path, dest_dir: &Path) -> Result<(), St
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("Ошибка ожидания процесса tar.exe: {}", e));
+                return Err(format!("Could not wait for tar.exe: {}", e));
             }
         }
     };
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("Ошибка распаковки архива tar.exe: {}", stderr));
+        return Err(format!("tar.exe could not unpack the archive: {}", stderr));
     }
 
     Ok(())
@@ -70,14 +70,14 @@ pub fn extract_7z_archive(archive_path: &Path, dest_dir: &Path) -> Result<(), St
 /// Распаковка ZIP-архива в целевой каталог с диска без избыточного расхода оперативной памяти
 pub fn extract_zip_file(archive_path: &Path, dest_dir: &Path) -> Result<(), String> {
     let file = fs::File::open(archive_path)
-        .map_err(|e| format!("Не удалось открыть zip-архив {}: {}", archive_path.display(), e))?;
+        .map_err(|e| format!("Could not open the zip file {}: {}", archive_path.display(), e))?;
     let mut archive = zip::ZipArchive::new(file)
-        .map_err(|e| format!("Некорректный zip-архив: {}", e))?;
+        .map_err(|e| format!("The zip file is damaged: {}", e))?;
 
     for i in 0..archive.len() {
         let mut item = archive
             .by_index(i)
-            .map_err(|e| format!("Ошибка чтения записи архива #{}: {}", i, e))?;
+            .map_err(|e| format!("Could not read entry #{} of the zip file: {}", i, e))?;
         let safe_name = item.enclosed_name().ok_or_else(|| "Unsafe ZIP path".to_owned())?;
         let outpath = dest_dir.join(safe_name);
 
@@ -180,9 +180,9 @@ pub fn extract_specific_files_from_zip(
     targets: &[(&str, &str)],
 ) -> Result<(), String> {
     let file = fs::File::open(archive_path)
-        .map_err(|e| format!("Не удалось открыть zip-архив {}: {}", archive_path.display(), e))?;
+        .map_err(|e| format!("Could not open the zip file {}: {}", archive_path.display(), e))?;
     let mut archive = zip::ZipArchive::new(file)
-        .map_err(|e| format!("Некорректный zip-архив: {}", e))?;
+        .map_err(|e| format!("The zip file is damaged: {}", e))?;
 
     for (target_name, out_filename) in targets {
         let index = (0..archive.len()).find(|&i| archive.by_index(i)
@@ -206,7 +206,7 @@ async fn extract_7z_and_cleanup(
     let d = dest_dir.clone();
     spawn_staged_work(operation, staging, move || extract_7z_archive(&p, &d))
         .await
-        .map_err(|e| format!("Ошибка потока распаковки: {}", e))??;
+        .map_err(|e| format!("Unpacking stopped: {}", e))??;
     let _ = fs::remove_file(&archive_path);
     Ok(())
 }
@@ -247,10 +247,10 @@ async fn download_file_with_progress(
         .get(url)
         .send()
         .await
-        .map_err(|e| format!("Ошибка подключения к {}: {}", url, e))?;
+        .map_err(|e| format!("Could not connect to {}: {}", url, e))?;
 
     if !res.status().is_success() {
-        return Err(format!("Сервер вернул статус {} для {}", res.status(), url));
+        return Err(format!("The server answered {} for {}", res.status(), url));
     }
 
     let total_bytes = res.content_length().unwrap_or(0);
@@ -259,7 +259,7 @@ async fn download_file_with_progress(
 
     let mut file = tokio::fs::File::create(dest_path)
         .await
-        .map_err(|e| format!("Не удалось создать файл {}: {}", dest_path.display(), e))?;
+        .map_err(|e| format!("Could not create the file {}: {}", dest_path.display(), e))?;
 
     // Начальный эвент этапа
     let _ = app.emit(
@@ -279,11 +279,11 @@ async fn download_file_with_progress(
     while let Some(chunk) = res
         .chunk()
         .await
-        .map_err(|e| format!("Ошибка получения сетевых пакетов: {}", e))?
+        .map_err(|e| format!("The download was interrupted: {}", e))?
     {
         file.write_all(&chunk)
             .await
-            .map_err(|e| format!("Ошибка записи на диск: {}", e))?;
+            .map_err(|e| format!("Could not write to the disk: {}", e))?;
 
         downloaded_bytes += chunk.len() as u64;
 
@@ -316,7 +316,7 @@ async fn download_file_with_progress(
 
     file.flush()
         .await
-        .map_err(|e| format!("Ошибка финализации записи: {}", e))?;
+        .map_err(|e| format!("Could not finish writing the file: {}", e))?;
 
     // Гарантируем отправку точной целевой отметки этапа загрузки файла
     let _ = app.emit(
@@ -368,7 +368,7 @@ pub async fn download_inference_engine_impl(
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(900))
         .build()
-        .map_err(|e| format!("Ошибка создания HTTP-клиента: {}", e))?;
+        .map_err(|e| format!("Could not start the download: {}", e))?;
 
     let staging = std::sync::Arc::new(InstallStaging::new(&root)?);
     let inf_dir = staging.0.clone();
@@ -447,7 +447,7 @@ pub async fn download_inference_engine_impl(
             extract_zip_file(&aji_zip_clone, &inf_dir_clone)
         })
         .await
-        .map_err(|e| format!("Ошибка потока распаковки базовых библиотек: {}", e))??;
+        .map_err(|e| format!("Unpacking the base libraries stopped: {}", e))??;
 
         let _ = fs::remove_file(&aji_zip);
         println!("[L-MPV][Upscale] Базовые библиотеки aji успешно распакованы.");
@@ -513,7 +513,7 @@ pub async fn download_inference_engine_impl(
                 )
             })
             .await
-            .map_err(|e| format!("Ошибка потока распаковки OnnxRuntime: {}", e))??;
+            .map_err(|e| format!("Unpacking OnnxRuntime stopped: {}", e))??;
 
             let _ = fs::remove_file(&ort_zip);
             println!("[L-MPV][Upscale] Библиотека OnnxRuntime успешно извлечена.");
@@ -566,7 +566,7 @@ pub async fn download_inference_engine_impl(
                 )
             })
             .await
-            .map_err(|e| format!("Ошибка потока распаковки DirectML: {}", e))??;
+            .map_err(|e| format!("Unpacking DirectML stopped: {}", e))??;
 
             let _ = fs::remove_file(&dml_zip);
             println!("[L-MPV][Upscale] Библиотека DirectML.dll успешно извлечена.");
@@ -576,7 +576,7 @@ pub async fn download_inference_engine_impl(
             for f in required_dml {
                 let p = inf_dir.join(f);
                 if !p.exists() || fs::metadata(&p).map(|m| m.len() == 0).unwrap_or(true) {
-                    return Err(format!("Файл {} поврежден или не найден после установки DirectML", f));
+                    return Err(format!("After installing DirectML the file {} is missing or damaged", f));
                 }
             }
 
@@ -642,7 +642,7 @@ pub async fn download_inference_engine_impl(
                                 || (name.starts_with("nvinfer_builder_resource_") && name.ends_with(".dll")))
                         {
                             fs::copy(&path, inf_dir.join(&name)).map_err(|e| {
-                                format!("Не удалось скопировать существующий компонент {}: {}", name, e)
+                                format!("Could not copy the installed component {}: {}", name, e)
                             })?;
                         }
                     }
@@ -730,7 +730,7 @@ pub async fn download_inference_engine_impl(
                     extract_zip_file(&conv_zip_clone, &inf_dir_clone)
                 })
                 .await
-                .map_err(|e| format!("Ошибка потока распаковки конвертера: {}", e))??;
+                .map_err(|e| format!("Unpacking the converter stopped: {}", e))??;
 
                 let _ = fs::remove_file(&conv_zip);
 
@@ -810,7 +810,7 @@ pub async fn download_inference_engine_impl(
             for f in required_trt {
                 let p = inf_dir.join(f);
                 if !p.exists() || fs::metadata(&p).map(|m| m.len() == 0).unwrap_or(true) {
-                    return Err(format!("Файл {} поврежден или не найден после установки TensorRT", f));
+                    return Err(format!("After installing TensorRT the file {} is missing or damaged", f));
                 }
             }
 
@@ -826,7 +826,7 @@ pub async fn download_inference_engine_impl(
                 .unwrap_or(false);
 
             if !has_builder {
-                return Err("Архитектурный билдер TensorRT (nvinfer_builder_resource_*.dll) не был обнаружен после установки.".to_string());
+                return Err("The TensorRT builder for this graphics card (nvinfer_builder_resource_*.dll) is missing after the installation.".to_string());
             }
 
             println!("[L-MPV][Upscale] Установка движка TensorRT завершена успешно.");
@@ -899,7 +899,7 @@ pub fn delete_inference_engine_impl(backend: String) -> Result<String, String> {
     super::compatibility::invalidate_runtime(&super::config::get_app_root_dir(), &backend)?;
     let inf_dir = get_inference_dir();
     if !inf_dir.exists() {
-        return Ok("Папка inference/ не найдена — удалять нечего".to_string());
+        return Ok("There is no inference/ folder, so there is nothing to remove".to_string());
     }
 
     let mut removed = 0u32;
@@ -953,7 +953,7 @@ pub fn delete_inference_engine_impl(backend: String) -> Result<String, String> {
         let _ = fs::remove_file(inf_dir.join("aji_kernel_test.exe"));
     }
 
-    Ok(format!("Успешно удалено файлов: {}", removed))
+    Ok(format!("Files removed: {}", removed))
 }
 
 #[cfg(test)]
