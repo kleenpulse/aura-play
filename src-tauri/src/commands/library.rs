@@ -13,6 +13,7 @@
 //! before ffmpeg or MediaInfo sees it.
 
 use super::explorer::{file_kind, DirectoryEntryKind};
+use super::look_inside::look_inside;
 use super::types::{get_config_dir, get_data_dir, natural_cmp, write_atomic, PlayerState};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -40,6 +41,12 @@ const SEARCH_BUILD_BUDGET: Duration = Duration::from_secs(6);
 const SEARCH_INDEX_TTL: Duration = Duration::from_secs(120);
 /// How long one listing may spend looking inside folders for something to play.
 const LOOK_INSIDE_BUDGET: Duration = Duration::from_millis(1_500);
+/// The same for the second, thorough look, which no page waits for.
+const THOROUGH_BUDGET: Duration = Duration::from_secs(30);
+/// From this size on, a `.ts` file may be a recording that was cut off part way through a packet.
+const CUT_OFF_STREAM: u64 = 64 * 1024;
+/// Source files hardly ever reach this size.
+const FILM_SIZE: u64 = 8 * 1024 * 1024;
 /// A tile frame comes from this share of the film, so it skips logos and titles.
 const TILE_SHARE: f64 = 0.12;
 const TILE_MAX_SECONDS: f64 = 90.0;
@@ -63,12 +70,12 @@ fn now_millis() -> u64 {
 
 /// Hidden and system entries (`$Recycle.Bin`, `System Volume Information`) are not media.
 #[cfg(windows)]
-fn hidden(name: &str, metadata: &fs::Metadata) -> bool {
+pub(super) fn hidden(name: &str, metadata: &fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     name.starts_with('$') || metadata.file_attributes() & 0x6 != 0
 }
 #[cfg(not(windows))]
-fn hidden(name: &str, _: &fs::Metadata) -> bool {
+pub(super) fn hidden(name: &str, _: &fs::Metadata) -> bool {
     name.starts_with('.')
 }
 
@@ -78,10 +85,42 @@ fn entry_metadata(entry: &fs::DirEntry) -> Option<fs::Metadata> {
     if file_type.is_symlink() { entry.path().metadata().ok() } else { entry.metadata().ok() }
 }
 
+/// What a file is by its name alone.
+pub(super) fn kind_by_name(path: &Path) -> Option<DirectoryEntryKind> {
+    match file_kind(path.extension()?.to_str()?)? {
+        kind @ (DirectoryEntryKind::Video | DirectoryEntryKind::Audio) => Some(kind),
+        _ => None,
+    }
+}
+
+/// `.ts` and `.mts` are also TypeScript's extensions.
+pub(super) fn name_is_shared(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| ["ts", "mts"].iter().any(|known| extension.eq_ignore_ascii_case(known)))
+}
+
+/// Whether a size is a whole number of packets, as a stream's is unless it was cut off.
+fn whole_packets(size: u64) -> bool {
+    [188, 192].iter().any(|packet| size >= 4 * packet && size % packet == 0)
+}
+
+/// Whether a `.ts` or `.mts` file can be a film, by its name and size. This
+/// rules out nearly every source file without opening it, which an antivirus
+/// can make slow.
+pub(super) fn may_be_stream(path: &Path, size: u64) -> bool {
+    // TypeScript's declaration files, `name.d.ts`, can be megabytes long.
+    let declaration = path.file_stem().is_some_and(|stem| stem.to_string_lossy().ends_with(".d"));
+    size >= FILM_SIZE || (!declaration && (size >= CUT_OFF_STREAM || whole_packets(size)))
+}
+
+/// Whether such a file most likely is a film, by its size.
+pub(super) fn most_likely_stream(size: u64) -> bool {
+    size >= FILM_SIZE || (size >= CUT_OFF_STREAM && whole_packets(size))
+}
+
 /// Whether a file holds MPEG transport packets: a sync byte every 188 bytes, or
-/// every 192 in camera files. `.ts` and `.mts` are also TypeScript's extensions.
-/// A file that cannot be read keeps the benefit of the doubt.
-fn is_transport_stream(path: &Path) -> bool {
+/// every 192 in camera files. A file that cannot be read keeps the benefit of
+/// the doubt.
+pub(super) fn is_transport_stream(path: &Path) -> bool {
     const SYNC: u8 = 0x47;
     let mut head = Vec::with_capacity(1024);
     let read = fs::File::open(path).and_then(|file| file.take(1024).read_to_end(&mut head));
@@ -93,48 +132,14 @@ fn is_transport_stream(path: &Path) -> bool {
     })
 }
 
-fn media_kind(path: &Path) -> Option<DirectoryEntryKind> {
-    let extension = path.extension()?.to_str()?;
-    match file_kind(extension)? {
-        DirectoryEntryKind::Video if ["ts", "mts"].iter().any(|known| extension.eq_ignore_ascii_case(known)) => {
-            is_transport_stream(path).then_some(DirectoryEntryKind::Video)
-        }
-        DirectoryEntryKind::Video => Some(DirectoryEntryKind::Video),
-        DirectoryEntryKind::Audio => Some(DirectoryEntryKind::Audio),
-        _ => None,
-    }
+/// What a file is: by its name, and by what is in it where the name can mean two things.
+fn media_kind(path: &Path, size: u64) -> Option<DirectoryEntryKind> {
+    kind_by_name(path).filter(|_| !name_is_shared(path) || (may_be_stream(path, size) && is_transport_stream(path)))
 }
 
-/// Whether a folder holds something to play, at any depth the library looks:
-/// a file of `kind`, or any film or song when `kind` is None. Past `deadline`
-/// it says yes, so a slow disk never hides a folder that may hold films.
-fn holds_media(folder: &Path, kind: Option<&DirectoryEntryKind>, deadline: Instant) -> bool {
-    let mut queue: VecDeque<(PathBuf, usize)> = VecDeque::from([(folder.to_path_buf(), 0)]);
-    while let Some((folder, depth)) = queue.pop_front() {
-        let Ok(reader) = fs::read_dir(&folder) else { continue };
-        for entry in reader.flatten() {
-            if Instant::now() >= deadline {
-                return true;
-            }
-            // Links are not followed, so a loop of junctions cannot trap the walk.
-            let Ok(file_type) = entry.file_type() else { continue };
-            if file_type.is_symlink() {
-                continue;
-            }
-            let Ok(metadata) = entry.metadata() else { continue };
-            if hidden(&entry.file_name().to_string_lossy(), &metadata) {
-                continue;
-            }
-            if metadata.is_dir() {
-                if depth < SEARCH_DEPTH {
-                    queue.push_back((entry.path(), depth + 1));
-                }
-            } else if media_kind(&entry.path()).is_some_and(|found| kind.is_none_or(|kind| *kind == found)) {
-                return true;
-            }
-        }
-    }
-    false
+/// Whether a path leads to a film or song on disk.
+fn is_media_file(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|metadata| metadata.is_file() && media_kind(path, metadata.len()).is_some())
 }
 
 /// History keys are lowercased; this finds the spelling the disk uses.
@@ -299,16 +304,27 @@ pub struct LibraryListing {
     pub truncated: bool,
     /// When this folder was opened before, in ms; 0 when never.
     pub last_seen: u64,
+    /// Whether some of the folders belong here is a guess. A thorough listing
+    /// settles it.
+    pub unsure: bool,
+}
+
+struct Listed {
+    folder: PathBuf,
+    entries: Vec<LibraryEntry>,
+    truncated: bool,
+    unsure: bool,
 }
 
 /// A folder's films, songs and the folders that hold some. `kind` is the
 /// section's: under Videos, a folder without a film in it is left out.
-fn list_folder(folder: &Path, kind: Option<&DirectoryEntryKind>) -> Result<(PathBuf, Vec<LibraryEntry>, bool), String> {
-    let deadline = Instant::now() + LOOK_INSIDE_BUDGET;
+fn list_folder(folder: &Path, kind: Option<&DirectoryEntryKind>, budget: Duration, thorough: bool) -> Result<Listed, String> {
+    let deadline = Instant::now() + budget;
     // Keep the user's spelling: canonicalize would add a \\?\ prefix.
     let folder = std::path::absolute(folder).map_err(|error| error.to_string())?;
     let reader = fs::read_dir(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
     let mut entries = Vec::new();
+    let mut folders = Vec::new();
     let mut truncated = false;
     for entry in reader.flatten() {
         if entries.len() >= MAX_LIST_ENTRIES {
@@ -322,12 +338,10 @@ fn list_folder(folder: &Path, kind: Option<&DirectoryEntryKind>) -> Result<(Path
         }
         let path = entry.path();
         let kind = if metadata.is_dir() {
-            if !holds_media(&path, kind, deadline) {
-                continue;
-            }
+            folders.push(path.clone());
             DirectoryEntryKind::Directory
         } else if metadata.is_file() {
-            match media_kind(&path) {
+            match media_kind(&path, metadata.len()) {
                 Some(kind) => kind,
                 None => continue,
             }
@@ -342,22 +356,34 @@ fn list_folder(folder: &Path, kind: Option<&DirectoryEntryKind>) -> Result<(Path
             kind,
         });
     }
+    let inside = look_inside(&folders, kind, thorough, || Instant::now() < deadline);
+    let mut listed = inside.iter().map(|inside| inside.listed());
+    entries.retain(|entry| entry.kind != DirectoryEntryKind::Directory || listed.next() == Some(true));
     entries.sort_by(|a, b| {
         (a.kind != DirectoryEntryKind::Directory)
             .cmp(&(b.kind != DirectoryEntryKind::Directory))
             .then_with(|| natural_cmp(&a.name, &b.name))
             .then_with(|| a.name.cmp(&b.name))
     });
-    Ok((folder, entries, truncated))
+    let unsure = inside.iter().any(|inside| inside.is_guess());
+    Ok(Listed { folder, entries, truncated, unsure })
 }
 
 #[tauri::command]
-pub async fn library_list(path: String, mark_seen: Option<bool>, section: Option<Section>) -> Result<LibraryListing, String> {
+pub async fn library_list(
+    path: String,
+    mark_seen: Option<bool>,
+    section: Option<Section>,
+    thorough: Option<bool>,
+) -> Result<LibraryListing, String> {
     if path.trim().is_empty() || path.len() >= 4096 {
         return Err("LIBRARY_NOT_A_FOLDER".into());
     }
     blocking(move || {
-        let (folder, entries, truncated) = list_folder(Path::new(&path), section.map(Section::kind).as_ref())?;
+        let thorough = thorough.unwrap_or(false);
+        let budget = if thorough { THOROUGH_BUDGET } else { LOOK_INSIDE_BUDGET };
+        let Listed { folder, entries, truncated, unsure } =
+            list_folder(Path::new(&path), section.map(Section::kind).as_ref(), budget, thorough)?;
         let folder_text = folder.to_string_lossy().into_owned();
         let store = store_path()?;
         let last_seen = if mark_seen.unwrap_or(true) {
@@ -371,6 +397,7 @@ pub async fn library_list(path: String, mark_seen: Option<bool>, section: Option
             entries,
             truncated,
             last_seen,
+            unsure,
         })
     })
     .await
@@ -407,6 +434,7 @@ fn summarize(folder: &Path, deadline: Instant) -> FolderSummary {
     let Ok(reader) = fs::read_dir(folder) else { return summary };
     let mut videos: Vec<(String, String)> = Vec::new();
     let mut songs: Vec<(String, String)> = Vec::new();
+    let mut folders = Vec::new();
     for (seen, entry) in reader.flatten().enumerate() {
         if seen >= SUMMARY_CAP {
             summary.capped = true;
@@ -418,13 +446,11 @@ fn summarize(folder: &Path, deadline: Instant) -> FolderSummary {
             continue;
         }
         if metadata.is_dir() {
-            if holds_media(&entry.path(), None, deadline) {
-                summary.folders += 1;
-            }
+            folders.push(entry.path());
             continue;
         }
         let path = entry.path();
-        match media_kind(&path) {
+        match media_kind(&path, metadata.len()) {
             Some(DirectoryEntryKind::Video) => {
                 summary.videos += 1;
                 videos.push((name, path.to_string_lossy().into_owned()));
@@ -437,6 +463,8 @@ fn summarize(folder: &Path, deadline: Instant) -> FolderSummary {
         }
         summary.newest = summary.newest.max(millis(metadata.modified()));
     }
+    let inside = look_inside(&folders, None, false, || Instant::now() < deadline);
+    summary.folders = inside.iter().filter(|inside| inside.listed()).count() as u32;
     let mut pick = if videos.is_empty() { songs } else { videos };
     pick.sort_by(|a, b| natural_cmp(&a.0, &b.0));
     summary.samples = pick.into_iter().take(SUMMARY_SAMPLES).map(|(_, path)| path).collect();
@@ -533,7 +561,7 @@ fn walk_media(roots: &[PathBuf], kind: DirectoryEntryKind, budget: Duration) -> 
                 if depth < SEARCH_DEPTH {
                     queue.push_back((path, depth + 1));
                 }
-            } else if media_kind(&path).as_ref() == Some(&kind) {
+            } else if media_kind(&path, metadata.len()).as_ref() == Some(&kind) {
                 found.push(LibraryEntry {
                     size: metadata.len(),
                     modified: millis(metadata.modified()),
@@ -627,7 +655,7 @@ pub(super) fn library_cache_dir() -> Result<PathBuf, String> {
 
 fn meta_for(path: &Path) -> Result<MediaMeta, String> {
     let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
-    if !metadata.is_file() || media_kind(path).is_none() {
+    if !metadata.is_file() || media_kind(path, metadata.len()).is_none() {
         return Err("LIBRARY_NOT_MEDIA".into());
     }
     let key = identity(path, &metadata);
@@ -765,7 +793,7 @@ fn cover_file(folder: &Path) -> Option<PathBuf> {
 
 fn make_tile(path: &Path, seconds: Option<f64>, width: Option<u32>, square: bool, cancelled: &AtomicBool) -> Result<Vec<u8>, String> {
     let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
-    let kind = media_kind(path).filter(|_| metadata.is_file()).ok_or("LIBRARY_NOT_MEDIA")?;
+    let kind = media_kind(path, metadata.len()).filter(|_| metadata.is_file()).ok_or("LIBRARY_NOT_MEDIA")?;
     let size = tile_size(width, square);
     let meta = meta_for(path).unwrap_or_default();
     let at = if kind == DirectoryEntryKind::Video { tile_seconds(seconds, meta.duration) } else { 0.0 };
@@ -870,7 +898,7 @@ fn recent_from(history: &HashMap<String, super::history::WatchHistoryItem>, limi
             break;
         }
         let Some(path) = real_case(key) else { continue };
-        if !Path::new(&path).is_file() || media_kind(Path::new(&path)).is_none() || !seen.insert(seen_key(&path)) {
+        if !is_media_file(Path::new(&path)) || !seen.insert(seen_key(&path)) {
             continue;
         }
         recent.push(RecentItem {
@@ -977,7 +1005,7 @@ fn build_index(roots: &[PathBuf], budget: Duration) -> Vec<IndexItem> {
                 }
                 DirectoryEntryKind::Directory
             } else {
-                match media_kind(&path) {
+                match media_kind(&path, metadata.len()) {
                     Some(kind) => kind,
                     None => continue,
                 }
@@ -1103,7 +1131,7 @@ pub async fn play_paths(app: tauri::AppHandle, paths: Vec<String>, index: usize)
 /// Puts a file right after the one playing, without touching the rest of the queue.
 #[tauri::command]
 pub async fn play_next(app: tauri::AppHandle, path: String) -> Result<(), String> {
-    if !Path::new(&path).is_file() || media_kind(Path::new(&path)).is_none() {
+    if !is_media_file(Path::new(&path)) {
         return Err("LIBRARY_NOT_MEDIA".into());
     }
     blocking(move || {
@@ -1159,10 +1187,10 @@ mod tests {
         for name in ["ep 10.mkv", "ep 2.mp4", "song.flac", "notes.txt", "subs.srt", "cover.jpg"] {
             root.file(name);
         }
-        let (_, entries, truncated) = list_folder(&root.0, None).unwrap();
+        let Listed { entries, truncated, unsure, .. } = list_folder(&root.0, None, LOOK_INSIDE_BUDGET, false).unwrap();
         let names: Vec<_> = entries.iter().map(|entry| entry.name.as_str()).collect();
         assert_eq!(names, ["Season 2", "Season 10", "ep 2.mp4", "ep 10.mkv", "song.flac"]);
-        assert!(!truncated);
+        assert!(!truncated && !unsure);
         assert_eq!(entries[2].size, 7);
         assert!(entries[2].modified > 0);
         assert_eq!(serde_json::to_value(&entries[4]).unwrap()["kind"], "audio");
@@ -1177,7 +1205,8 @@ mod tests {
         root.file("project/_source/build.ts");
         fs::create_dir(root.0.join("Captures")).unwrap();
         let names = |kind: Option<DirectoryEntryKind>| -> Vec<String> {
-            list_folder(&root.0, kind.as_ref()).unwrap().1.into_iter().map(|entry| entry.name).collect()
+            let listed = list_folder(&root.0, kind.as_ref(), LOOK_INSIDE_BUDGET, false).unwrap();
+            listed.entries.into_iter().map(|entry| entry.name).collect()
         };
         assert_eq!(names(Some(DirectoryEntryKind::Video)), ["Show"]);
         assert_eq!(names(Some(DirectoryEntryKind::Audio)), ["Album"]);
@@ -1191,17 +1220,23 @@ mod tests {
         assert_eq!(folders.len(), 3, "search finds the same folders: {folders:?}");
         assert!(!folders.iter().any(|name| ["cv-template", "project", "_source", "Captures"].contains(&name.as_str())));
 
-        // Out of time: a folder that was not looked into stays.
-        assert!(holds_media(&root.0.join("cv-template"), None, Instant::now()));
+        // Out of time: folders that were not looked into stay, and the page is told to ask again.
+        let hurried = list_folder(&root.0, None, Duration::ZERO, false).unwrap();
+        assert_eq!((hurried.entries.len(), hurried.unsure), (5, true));
     }
 
     #[test]
     fn typescript_is_told_from_a_transport_stream() {
         let root = Fixture::new("ts");
+        let kind = |path: &Path| media_kind(path, fs::metadata(path).unwrap().len());
+        let source = "import { Glob } from 'bun';\nconst GG = 'G';\n".repeat(200);
         let code = root.file("build.ts");
-        fs::write(&code, "import { Glob } from 'bun';\nconst GG = 'G';\n".repeat(200)).unwrap();
-        assert_eq!(media_kind(&code), None);
-        assert_eq!(media_kind(&root.file("empty.mts")), None);
+        fs::write(&code, &source).unwrap();
+        assert_eq!(kind(&code), None);
+        let as_long_as_a_stream = root.file("page.ts");
+        fs::write(&as_long_as_a_stream, &source[..188 * 40]).unwrap();
+        assert_eq!(kind(&as_long_as_a_stream), None);
+        assert_eq!(kind(&root.file("empty.mts")), None);
 
         let packets = |size: usize, sync_at: usize| -> Vec<u8> {
             (0..size * 8).map(|at| if at % size == sync_at { 0x47 } else { 0 }).collect()
@@ -1209,7 +1244,7 @@ mod tests {
         for (name, bytes) in [("film.ts", packets(188, 0)), ("FILM 2.TS", packets(188, 40)), ("camera.mts", packets(192, 4))] {
             let path = root.file(name);
             fs::write(&path, bytes).unwrap();
-            assert_eq!(media_kind(&path), Some(DirectoryEntryKind::Video), "{name}");
+            assert_eq!(kind(&path), Some(DirectoryEntryKind::Video), "{name}");
         }
     }
 

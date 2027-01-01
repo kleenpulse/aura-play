@@ -28,6 +28,8 @@ export interface LibraryListing {
   truncated: boolean;
   /** When this folder was opened before this visit, ms; 0 = never. */
   lastSeen: number;
+  /** Whether some of the folders belong here is a guess; a thorough list settles it. */
+  unsure: boolean;
 }
 
 export interface FolderSummary {
@@ -430,8 +432,9 @@ export function releaseTile(request: TileRequest): void {
 // ─── Commands ──────────────────────────────────────────
 
 export const libraryApi = {
-  /** Leaves out folders that hold nothing for `section`. */
-  list: (path: string, section: Section, markSeen = true) => invoke<LibraryListing>("library_list", { path, section, markSeen }),
+  /** Leaves out folders that hold nothing for `section`. A `thorough` list takes the time it needs to be sure. */
+  list: (path: string, section: Section, markSeen = true, thorough = false) =>
+    invoke<LibraryListing>("library_list", { path, section, markSeen, thorough }),
   folders: () => invoke<LibraryFolders>("library_folders"),
   addFolder: (section: Section, path: string) => invoke<string[]>("library_add_folder", { section, path }),
   removeFolder: (section: Section, path: string) => invoke<string[]>("library_remove_folder", { section, path }),

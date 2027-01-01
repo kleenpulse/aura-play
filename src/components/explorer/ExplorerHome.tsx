@@ -37,6 +37,7 @@ import {
 import { libraryText } from "../../utils/libraryText";
 import { expandMiniPlayer, isMiniPlayer, isMiniPlayerKey, registerLibrary, setMiniPlayer } from "../../utils/miniPlayer";
 import { savedPlaylistStore, type SavedPlaylist } from "../../utils/savedPlaylists";
+import { settleListing } from "../../utils/settleListing";
 import { CrumbBar, type ExplorerLayout, type ExplorerSort, type TrailStep } from "./CrumbBar";
 import { HomeView } from "./HomeView";
 import { LibraryRail } from "./LibraryRail";
@@ -95,18 +96,27 @@ function useSectionContent(section: Section | null, tab: SectionTab, folders: re
   useEffect(() => {
     if (!section) return;
     let live = true;
-    const load =
-      tab === "folders"
-        ? Promise.all(roots.map((root) => libraryApi.list(root, section, false).catch(() => null))).then((lists) => ({
-            entries: mergeEntries(lists.flatMap((list) => (list ? [list.entries] : []))),
-            truncated: lists.some((list) => list?.truncated),
-          }))
-        : roots.length
-          ? libraryApi.all(section)
-          : Promise.resolve({ entries: [], truncated: false });
-    load
-      .then((found) => live && setContent({ key, ...found }))
-      .catch(() => live && setContent({ key, entries: [], truncated: false }));
+    const show = ({ entries, truncated }: Omit<SectionContent, "key">) => {
+      if (live) setContent({ key, entries, truncated });
+    };
+    const readFolders = async (thorough: boolean) => {
+      const lists = await Promise.all(roots.map((root) => libraryApi.list(root, section, false, thorough).catch(() => null)));
+      return {
+        entries: mergeEntries(lists.flatMap((list) => (list ? [list.entries] : []))),
+        truncated: lists.some((list) => list?.truncated),
+        unsure: lists.some((list) => list?.unsure),
+      };
+    };
+    const load = async () => {
+      if (tab !== "folders") {
+        show(roots.length ? await libraryApi.all(section) : { entries: [], truncated: false });
+        return;
+      }
+      const found = await readFolders(false);
+      show(found);
+      void settleListing(found, () => readFolders(true), show, () => live);
+    };
+    load().catch(() => show({ entries: [], truncated: false }));
     return () => {
       live = false;
     };
