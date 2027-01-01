@@ -52,7 +52,7 @@ Most of the code is still upstream's. Aura play's own features live in new files
 When nothing is playing, Aura play opens on a library instead of an empty screen.
 
 - **Home** shows a *Continue* row, where each card shows the frame you stopped at and how much is left. It also shows your library folders. On the first run, the app asks where your videos and music are.
-- **Videos** (Folders or All videos) and **Music** (Songs or Folders). Each section has its own **Add folder** button. The path bar starts at the section name and never shows a drive or a full path. Folders with nothing to play for that section, at any depth, are left out.
+- **Videos** (folders and single videos together) and **Music** (Songs or Folders). Each section has its own **Add folder** button. To get the tabs *Folders* and *All videos* on the Videos page, switch them on in **Settings → General → Screenshots & Media Library**. The path bar starts at the section name and never shows a drive or a full path. Folders with nothing to play for that section, at any depth, are left out.
 - **Tiles** show a frame from each film, the cover of each song, and a 2×2 preview for folders. They also mark durations, watch progress, finished files, the file that is playing now, and files added since your last visit.
 - **Keyboard first.** Start typing anywhere to search. Arrows, Enter and Backspace move around the library, and Alt+←/→ or mouse buttons 4/5 go back and forward.
 - **Several files at once.** Ctrl- or Shift-click files to play them as a queue or save them as a playlist.
@@ -126,9 +126,9 @@ You can change every shortcut in **Settings → Hotkeys**.
 ## How this fork differs from upstream
 
 - **Name and identity.** The app is called Aura play, its executable is `Aura.exe`, and it uses its own icon and identifier (`io.github.kleenpulse.aura`). Internal names such as storage keys, event names and the Rust crate name are still upstream's, so upstream changes merge cleanly.
-- **Pinned native libraries.** `libmpv-2.dll`, `ffmpeg.exe` and `mediainfo.dll` are downloaded from their original publishers and checked against a size and SHA-256 hash fixed in [`scripts/binary-pins.ts`](scripts/binary-pins.ts). Upstream's repackaged dependency bundle is not used. All three are LGPL builds.
+- **Pinned native libraries.** `libmpv-2.dll`, `ffmpeg.exe` and `mediainfo.dll` are downloaded from their original publishers and checked against a size and SHA-256 hash fixed in [`scripts/binary-pins.ts`](scripts/binary-pins.ts). Upstream's repackaged dependency bundle is not used. FFmpeg is an LGPL build. libmpv is a GPL build, the one that has the upscaling filter compiled in.
 - **No self-updater.** The built-in updater is switched off in [`src-tauri/src/fork_policy.rs`](src-tauri/src/fork_policy.rs). To update, build a new version or install a newer release.
-- **AI upscaling is not available in a standard build.** The upscale runtime downloader works and fetches files only from this fork's [`inference-v1`](https://github.com/kleenpulse/aura-play/releases/tag/inference-v1) release. Each archive is checked against hashes compiled into the executable. However, the pinned libmpv does not include the `vf_animejanai` filter, so upscaling cannot run with it.
+- **AI upscaling, sized for your screen.** Settings → Upscaling downloads the engine, only from this fork's [`inference-v1`](https://github.com/kleenpulse/aura-play/releases/tag/inference-v1) release, and checks each archive against hashes compiled into the executable. The models are not included: put AnimeJaNai `.onnx` files from [mpv-AnimeJaNai](https://github.com/the-database/mpv-AnimeJaNai) (CC BY-NC-SA 4.0) into `models/onnx/`. Films close to your screen's size or larger are made smaller before the model doubles them, so the graphics card does not work on pixels the screen cannot show. On NVIDIA cards the first film of each picture size takes a few minutes to prepare, and plays as usual until then. Song covers and photos are left as they are. Upscaling is off each time the player starts: `Shift+1` turns it on with the first model in the folder, `` Shift+` `` turns it off.
 - **One request that sends something out.** Previously and Ask the film send subtitle text to a language model, and Ask the film your question with it, when you ask for a recap or an answer (see above). Both go through one module, and the host it may reach is fixed in [`src-tauri/src/fork_policy.rs`](src-tauri/src/fork_policy.rs), and setting it to `None` there removes the request from a build. Nothing else in the player sends what you watch anywhere.
 - **Content Security Policy.** `tauri.conf.json` sets a strict Content Security Policy for the interface.
 - **File associations that respect other apps.** Registering file types adds Aura play to the *Open with* list. It never overwrites another program's default.
@@ -218,10 +218,10 @@ GitHub does not show this repository as a fork, so the link to L-MPV is stated h
 Thank you to:
 
 - **[Menely](https://github.com/Menely)**, the author and maintainer of L-MPV, and every **[L-MPV contributor](https://github.com/Menely/L-MPV/graphs/contributors)**.
-- **[mpv](https://mpv.io/)**, the playback engine. The libmpv builds come from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild).
+- **[mpv](https://mpv.io/)**, the playback engine. The libmpv build comes from [the-database/mpv-winbuild](https://github.com/the-database/mpv-winbuild).
 - **[FFmpeg](https://ffmpeg.org/)**, through the [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) builds.
 - **[MediaInfo](https://mediaarea.net/en/MediaInfo)** by MediaArea.
-- **[mpv-AnimeJaNai](https://github.com/the-database/mpv-AnimeJaNai)** by the-database, for the upscaling work that L-MPV integrates.
+- **[mpv-AnimeJaNai](https://github.com/the-database/mpv-AnimeJaNai)** by the-database, for the upscaling filter and models that L-MPV integrates.
 - **[Tauri](https://tauri.app/)**, **[dnd-kit](https://dndkit.com/)**, **[Motion](https://motion.dev/)**, **[Radix UI](https://www.radix-ui.com/)** and **[Lucide](https://lucide.dev/)**.
 - **[LANKETT](https://github.com/LANKETT)**, who designed L-MPV's original visual identity.
 
@@ -229,4 +229,4 @@ Thank you to:
 
 Aura play is free software under the **GNU General Public License v3.0**, the same licence as L-MPV. See [LICENSE](./LICENSE).
 
-The native libraries are released under their own licences: libmpv under LGPL-2.1-or-later, FFmpeg under LGPL-3.0-or-later, and MediaInfo under its BSD-style licence. If you distribute a build, you must include their licence texts and provide the source code under the GPL.
+The native libraries are released under their own licences: libmpv under GPL-3.0-or-later, FFmpeg under LGPL-3.0-or-later, and MediaInfo under its BSD-style licence. If you distribute a build, you must include their licence texts and provide the source code under the GPL.
