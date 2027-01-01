@@ -1,7 +1,8 @@
 /**
- * The top of a library section (Videos or Music): its two views and the
- * button that adds a folder. A section with no folders asks for one instead.
- * A folder leaves the library from its tile's right-click menu on Home.
+ * The top of a library section (Videos or Music): its views, where it offers
+ * more than one, and the button that adds a folder. A section with no folders
+ * asks for one instead. A folder leaves the library from its tile's
+ * right-click menu on Home.
  */
 import { Film, FolderPlus, Music } from "lucide-react";
 import type { Section } from "../../utils/library";
@@ -14,13 +15,25 @@ export const SECTION_TABS: Record<Section, readonly SectionTab[]> = {
   music: ["songs", "folders"],
 };
 
+/** The views a section offers. Videos has both only where the viewer switched them on in Settings. */
+export function offeredTabs(section: Section, videoTabs: boolean): readonly SectionTab[] {
+  return section === "videos" && !videoTabs ? ["folders"] : SECTION_TABS[section];
+}
+
+/** The view on screen: the one picked last, unless the section no longer offers it. */
+export function currentTab(offered: readonly SectionTab[], picked: SectionTab): SectionTab {
+  return offered.includes(picked) ? picked : offered[0];
+}
+
 export function SectionHeader({
   section,
+  tabs,
   tab,
   onTab,
   onAdd,
 }: {
   section: Section;
+  tabs: readonly SectionTab[];
   tab: SectionTab;
   onTab: (tab: SectionTab) => void;
   onAdd: () => void;
@@ -30,20 +43,22 @@ export function SectionHeader({
     <header className="explorer-head">
       <div className="explorer-head__row">
         <h1 className="explorer-head__title">{t.section[section]}</h1>
-        <div className="explorer-tabs" role="tablist">
-          {SECTION_TABS[section].map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              className="explorer-tabs__tab"
-              aria-selected={tab === value}
-              onClick={() => onTab(value)}
-            >
-              {t.tabs[value]}
-            </button>
-          ))}
-        </div>
+        {tabs.length > 1 && (
+          <div className="explorer-tabs" role="tablist">
+            {tabs.map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                className="explorer-tabs__tab"
+                aria-selected={tab === value}
+                onClick={() => onTab(value)}
+              >
+                {t.tabs[value]}
+              </button>
+            ))}
+          </div>
+        )}
         <button type="button" className="explorer-head__add" onClick={onAdd}>
           <FolderPlus size={16} />
           <span>{t.addFolder}</span>
