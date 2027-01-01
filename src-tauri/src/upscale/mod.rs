@@ -11,6 +11,8 @@ pub mod types;
 mod verification_cache;
 mod archive_integrity;
 mod operation;
+mod input_size;
+pub mod live_state;
 
 // Реэкспорт моделей данных для использования внешними модулями
 pub use config::{
@@ -23,7 +25,7 @@ pub use hardware::{detect_system_gpu, determine_nvidia_sm};
 pub use types::{GpuHardwareInfo, ModelFileItem, UpscaleSettings, UpscaleStatus};
 
 use crate::commands::PlayerState;
-use tauri::State;
+use tauri::{Emitter, State};
 
 // ─── IPC Команды Tauri для взаимодействия с фронтендом ─────────────────────
 
@@ -66,15 +68,30 @@ pub fn open_inference_folder() -> Result<(), String> {
 /// Применение настроек апскейлинга (режим, бэкенд, активный слот)
 #[tauri::command]
 pub async fn apply_upscale_settings(
+    app: tauri::AppHandle,
     state: State<'_, PlayerState>,
     settings: UpscaleSettings,
 ) -> Result<(), String> {
     let mpv = state.mpv.clone();
+    let on = settings.mode == "ai";
     tauri::async_runtime::spawn_blocking(move || {
         controller::apply_upscale_settings_impl(&mpv, settings)
     })
     .await
-    .map_err(|e| format!("Upscale activation failed: {e}"))?
+    .map_err(|e| format!("Upscale activation failed: {e}"))??;
+    let _ = app.emit(live_state::CHANGED_EVENT, on);
+    Ok(())
+}
+
+/// What the upscaling filter is doing with the open film.
+#[tauri::command]
+pub async fn get_upscale_live_state(
+    state: State<'_, PlayerState>,
+) -> Result<live_state::LiveState, String> {
+    let mpv = state.mpv.clone();
+    tauri::async_runtime::spawn_blocking(move || live_state::current(&mpv))
+        .await
+        .map_err(|e| format!("Upscale state failed: {e}"))
 }
 
 /// Фоновая загрузка библиотек движка инференса (DirectML / TensorRT)
@@ -97,6 +114,7 @@ pub async fn delete_inference_engine(backend: String) -> Result<String, String> 
 /// Переключение видов нейросетей по горячим клавишам Shift+1..4 на лету
 #[tauri::command]
 pub async fn switch_upscale_network_hotkey(
+    app: tauri::AppHandle,
     state: State<'_, PlayerState>,
     slot: u32,
     backend: Option<String>,
@@ -106,7 +124,9 @@ pub async fn switch_upscale_network_hotkey(
         controller::switch_upscale_network_hotkey_impl(&mpv, slot, backend)
     })
     .await
-    .map_err(|e| format!("Upscale switching failed: {e}"))?
+    .map_err(|e| format!("Upscale switching failed: {e}"))??;
+    let _ = app.emit(live_state::CHANGED_EVENT, slot != 0);
+    Ok(())
 }
 
 /// Предварительная фоновая компиляция TensorRT .engine для конкретной модели под 1080p

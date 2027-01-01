@@ -497,7 +497,10 @@ pub fn prune_all_stale_dirs(root: &Path) {
 }
 
 /// Called only by the explicit rebuild action. ONNX files are never moved.
-pub fn archive_model_cache(model: &Path) -> Result<(), String> {
+///
+/// With `only`, the record still vouches for this model's engines, so the ones for
+/// other picture sizes stay: each takes minutes to build again.
+pub fn archive_model_cache(model: &Path, only: Option<&str>) -> Result<(), String> {
     let dir = model.parent().ok_or("Missing model directory")?;
     let stem = model
         .file_stem()
@@ -516,9 +519,11 @@ pub fn archive_model_cache(model: &Path) -> Result<(), String> {
         let entry = entry.map_err(|e| e.to_string())?;
         let name = entry.file_name().to_string_lossy().to_string();
         if entry.file_type().map_err(|e| e.to_string())?.is_file()
-            && ((name.starts_with(&prefix) && name.ends_with(".engine"))
+            && ((name.starts_with(&prefix)
+                && name.ends_with(".engine")
+                && only.is_none_or(|engine| name == engine))
                 || name == format!("{stem}.timing.cache")
-                || entry.path() == model_record(model))
+                || (only.is_none() && entry.path() == model_record(model)))
         {
             fs::create_dir_all(&archive).map_err(|e| e.to_string())?;
             fs::rename(entry.path(), archive.join(entry.file_name())).map_err(|e| e.to_string())?;
@@ -635,7 +640,7 @@ mod tests {
         fs::write(&engine, b"old compiled engine").unwrap();
         fs::write(model.with_file_name("a.timing.cache"), b"old timings").unwrap();
         fs::write(model.with_file_name("unrelated.engine"), b"another model").unwrap();
-        archive_model_cache(&model).unwrap();
+        archive_model_cache(&model, None).unwrap();
         assert!(model.is_file());
         assert!(!engine.exists());
         assert!(model.with_file_name("unrelated.engine").is_file());
@@ -646,6 +651,23 @@ mod tests {
             .unwrap()
             .path();
         assert!(archived.join(engine.file_name().unwrap()).is_file());
+    }
+    #[test]
+    fn rebuilding_one_engine_keeps_the_others_while_the_record_is_valid() {
+        let f = Fixture::new();
+        let model = f.0.join("models/a.onnx");
+        fs::write(&model, b"onnx").unwrap();
+        record_runtime(&f.0, "TensorRT").unwrap();
+        record_model(&f.0, &model, "gpu1").unwrap();
+        let prefix = format!("aji-{:08x}", super::super::config::crc32_ieee(b"a"));
+        let full_hd = format!("{prefix}.1.engine");
+        let other_size = model.with_file_name(format!("{prefix}.2.engine"));
+        fs::write(model.with_file_name(&full_hd), b"1080p").unwrap();
+        fs::write(&other_size, b"1920x800").unwrap();
+        archive_model_cache(&model, Some(&full_hd)).unwrap();
+        assert!(!model.with_file_name(&full_hd).exists());
+        assert!(other_size.is_file());
+        assert!(model_current(&f.0, &model, "gpu1"), "without its record the kept engine counts as foreign");
     }
     #[test]
     fn rejects_downloads_for_another_dependency_contract() {

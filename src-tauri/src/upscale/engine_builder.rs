@@ -149,10 +149,11 @@ impl VramGuard {
                 let conf = get_upscale_conf_path();
                 let models_dir = get_models_dir();
                 state.mpv.enable_ai_upscale(
-                    &conf.to_string_lossy(), &models_dir.to_string_lossy(), target_slot, false,
+                    &conf.to_string_lossy(), &models_dir.to_string_lossy(), target_slot, &backend, false,
                 )?;
                 super::controller::remember_applied(&backend, target_slot);
                 super::controller::force_frame_refresh(&state.mpv);
+                let _ = self.app.emit(super::live_state::CHANGED_EVENT, true);
             }
         }
         Ok(())
@@ -219,9 +220,11 @@ fn configured_model_identity(raw: Option<&str>, slot: u32) -> Option<String> {
         if line.starts_with('[') {
             selected = line == section;
         } else if selected {
-            if let Some(stem) = line.strip_prefix("chain_1_model_1_name=") {
-                let stem = stem.trim();
-                if !stem.is_empty() { return Some(format!("{stem}.onnx")); }
+            // Not every chain has a model, and all that have one name the same.
+            let Some((key, stem)) = line.split_once('=') else { continue };
+            let stem = stem.trim();
+            if key.starts_with("chain_") && key.ends_with("_model_1_name") && !stem.is_empty() {
+                return Some(format!("{stem}.onnx"));
             }
         }
     }
@@ -304,7 +307,7 @@ fn run_trtexec_build(
         format!("--onnx={}", opts.onnx_path.display()),
         format!("--saveEngine={}", opts.save_engine_path.display()),
         format!("--builderOptimizationLevel={}", opts.opt_level),
-        "--optShapes=input:1x3x1080x1920".to_string(),
+        format!("--optShapes={}", super::input_size::full_hd_shape()),
         "--skipInference".to_string(),
         format!("--memPoolSize=workspace:{}", opts.workspace_mem),
         format!("--timingCacheFile={}", opts.tcache_path.display()),
@@ -643,7 +646,6 @@ pub async fn precompile_model_engine_1080p_impl(
         .or_else(|| filename.strip_suffix(".ONNX"))
         .unwrap_or(&filename)
         .to_string();
-    let crc = super::config::crc32_ieee(model_stem.as_bytes());
 
     // Очистка имени GPU строго по правилам libaji (sanitize_token)
     let gpu_clean = super::hardware::sanitize_gpu_token(&gpu.name);
@@ -651,13 +653,9 @@ pub async fn precompile_model_engine_1080p_impl(
     let sm_suffix =
         super::hardware::determine_nvidia_sm_major(&gpu.name, &gpu.sm_architecture);
 
-    // ВАЖНО: Хэш 780037328 соответствует настройке aji.dll: 
-    // "--builderOptimizationLevel=5 --optShapes=input:1x3x1080x1920 --skipInference"
-    // aji.dll загружает движок именно с таким хэшем для 1080p.
-    let engine_filename = format!(
-        "aji-{:08x}.780037328.trt-{}.gpu-{}-{}.engine",
-        crc, super::config::TRT_CACHE_VERSION, gpu_clean, sm_suffix
-    );
+    // aji looks the engine up by this exact name when a 1080p film starts.
+    let engine_filename =
+        super::config::expected_engine_1080p_filename(&model_stem, &gpu_clean, &sm_suffix);
     let save_engine_path = models_dir.join(&engine_filename);
 
     // Сохраняем логи сборки в постоянную папку logs/, чтобы пользователи могли присылать их при ошибках
@@ -700,7 +698,9 @@ pub async fn precompile_model_engine_1080p_impl(
     {
         vram_guard.had_active_ai.store(false, Ordering::Release);
     }
-    super::compatibility::archive_model_cache(&onnx_path)?;
+    let only = super::compatibility::model_current(&root, &onnx_path, &gpu_key)
+        .then_some(engine_filename.as_str());
+    super::compatibility::archive_model_cache(&onnx_path, only)?;
 
     // Попытка 1: Уровень оптимизации 5 с безопасным пулом памяти
     let is_running = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
@@ -897,16 +897,18 @@ pub async fn precompile_model_engine_1080p_impl(
 
     // Создаем понятный файл-описание для пользователя, чтобы было видно соответствие ONNX и .engine
     let info_filename = format!("{}.engine.info.txt", model_stem);
+    let (input_width, input_height) = super::input_size::full_hd_input();
     let info_content = format!(
-        "=== Скомпилированный движок NVIDIA TensorRT 1080p ===\n\
-         Исходная модель: {}\n\
-         Файл движка: {}\n\
-         Целевое разрешение: 1080p -> 4K\n\
-         Видеокарта: {} ({})\n\
-         Профиль оптимизации: {}\n\
-         Статус: Готов к аппаратному воспроизведению\n",
+        "NVIDIA TensorRT engine for 1080p films\n\
+         Model: {}\n\
+         Engine: {}\n\
+         The model reads: {}x{}\n\
+         Graphics card: {} ({})\n\
+         Build profile: {}\n",
         filename,
         engine_filename,
+        input_width,
+        input_height,
         gpu.name,
         sm_suffix,
         if fallback_applied {
@@ -1015,6 +1017,11 @@ mod tests {
         assert_eq!(configured_model_identity(Some(raw), 1).as_deref(), Some("a.onnx"));
         assert_eq!(configured_model_identity(Some(raw), 2).as_deref(), Some("b.onnx"));
         assert!(configured_model_identity(Some(raw), 1001).is_none());
+
+        let chains = |stem| super::super::input_size::slot_chains(stem, (1920, 1080));
+        let written = format!("[slot_1]\nprofile_name=A\n{}\n[slot_2]\nprofile_name=B\n{}\n", chains("a"), chains("b"));
+        assert_eq!(configured_model_identity(Some(&written), 1).as_deref(), Some("a.onnx"));
+        assert_eq!(configured_model_identity(Some(&written), 2).as_deref(), Some("b.onnx"));
     }
 
     #[test]
