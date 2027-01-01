@@ -6,7 +6,7 @@ import { stubInvoke } from "./tauri-stub";
 stubInvoke(async () => undefined);
 mock.module("../src/i18n", () => ({ getEffectiveLocale: () => "en" }));
 
-const { CARD_WIDTH, INSET, cardBox, holePath, keepInside, nearestCorner, pictureHeight, videoMargins } = await import("../src/utils/miniPlayer");
+const { CARD_WIDTH, INSET, cardBox, holePath, keepInside, nearestCorner, pictureHeight, registerLibrary, setLibraryHole, videoMargins } = await import("../src/utils/miniPlayer");
 const { MINI_PLAYER_TEXT } = await import("../src/utils/miniPlayerText");
 
 const viewport = { width: 1280, height: 720, top: 40 };
@@ -68,6 +68,26 @@ describe("the picture", () => {
     expect(path).toBe("M0 0H200V100H0ZM10 28A8 8 0 0 1 18 20H102A8 8 0 0 1 110 28V70H10Z");
     expect(holePath({ x: 0, y: 0, width: 10, height: 6 }, { width: 20, height: 20 }, 16)).toContain("A3 3");
   });
+});
+
+// Without a layer of its own the WebView joins the library's pieces after a
+// hover animation and keeps pixels painted without the hole: the film vanished.
+test("while there is a hole, the library is a layer of its own", () => {
+  const style = { clipPath: "", willChange: "" };
+  const before = globalThis.window;
+  globalThis.window = { innerWidth: 1280, innerHeight: 720 } as never;
+  try {
+    registerLibrary({ style } as never);
+    setLibraryHole({ x: 924, y: 455, width: 340, height: 191 });
+    expect(style.clipPath).toStartWith("path(evenodd");
+    expect(style.willChange).toBe("opacity");
+
+    setLibraryHole(null);
+    expect(style).toEqual({ clipPath: "", willChange: "" });
+  } finally {
+    registerLibrary(null);
+    globalThis.window = before;
+  }
 });
 
 test("English and Russian carry the same wording keys", () => {

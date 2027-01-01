@@ -37,7 +37,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
   for (const locale of ['ru', 'en']) for (const error of [
     'UPSCALE_PLAYER_UPDATE', 'UPSCALE_RUNTIME_UPDATE:TensorRT',
-    'UPSCALE_MODEL_REBUILD', 'UPSCALE_RESTART_REQUIRED', 'UPSCALE_NO_MODELS',
+    'UPSCALE_MODEL_REBUILD', 'UPSCALE_RESTART_REQUIRED', 'UPSCALE_NO_MODELS', 'UPSCALE_MODEL_MISSING:gone.onnx',
   ]) {
     const f = fixture(locale);
     f.reject(error); await flush();

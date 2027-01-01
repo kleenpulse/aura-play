@@ -6,6 +6,7 @@ import { useControlPopover } from "./controls/useControlPopover";
 import { ControlsVisibilityContext } from "./controls/ControlsVisibilityContext";
 import { MorphTooltip } from "./controls/MorphTooltip";
 import { ElasticTimeButton } from "./controls/ElasticTimeButton";
+import { UpscaleButton } from "./controls/UpscaleButton";
 import { GhostsPanelHost } from "./controls/GhostsPanel";
 import { PreviouslyPanelHost } from "./controls/PreviouslyPanel";
 import { AskFilmPanelHost } from "./controls/AskFilmPanel";
@@ -1060,6 +1061,7 @@ export function PlayerControls({
   const renderMoreButton = () => (
     <>
     <UpNextButton />
+    {visibleButtons.upscale !== false && <UpscaleButton />}
     <ElasticTimeButton />
     <GhostsPanelHost />
     <PreviouslyPanelHost />

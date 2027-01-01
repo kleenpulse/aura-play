@@ -66,6 +66,7 @@ import {
   VIDEO_MOUSE_ACTIONS,
 } from "./utils/hotkeyUtils";
 import { getFavoriteModel } from "./utils/favoriteModel";
+import { toggleUpscaling } from "./utils/upscalingSwitch";
 import { normalizeAmbientSettings } from "./utils/ambientSettingsUtils";
 import { addRecentFile } from "./utils/recentFilesUtils";
 import { getDict, getEffectiveLocale, saveLocale, type Locale } from "./i18n";
@@ -300,9 +301,6 @@ function App() {
     } else {
       applyAccentColor(savedAccent);
     }
-
-    // При каждом запуске плеера апскейлинг всегда гарантированно отключен по умолчанию
-    localStorage.setItem("l-mpv-upscale-mode", "off");
 
     // Фоновая проверка обновлений (показываем ненавязчивое уведомление в правом углу).
     // Отложена на 1с после старта плеера.
@@ -1141,7 +1139,7 @@ function App() {
         try {
           const favorite = getFavoriteModel();
           if (!favorite) {
-            triggerOsd(dict.osd.upscaleNoFavorite, 2500, false, "sparkles");
+            await toggleUpscaling();
             break;
           }
           const models = await invoke<Array<{ slot: number; display_name: string; filename: string }>>("scan_onnx_models").catch(() => []);

@@ -68,7 +68,7 @@
 }
 
 .titlebar__filename {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-lg);
   font-weight: 600;
   color: #ffffff;
   letter-spacing: 0.3px;

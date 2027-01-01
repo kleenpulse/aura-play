@@ -133,7 +133,7 @@
 }
 
 .mini-card__title {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 

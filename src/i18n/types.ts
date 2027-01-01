@@ -771,6 +771,7 @@ export interface TranslationDict {
       downloadsDisabled: string;
       upscaleBusy: string;
       filterFailed: string;
+      modelMissing: string;
       btnUpdateEngine: string;
       trtRebuildBadge: string;
       trtRebuildRequired: string;
@@ -1312,7 +1313,6 @@ export interface TranslationDict {
     upscaleOff: string;
     upscaleModel: (name: string) => string;
     upscaleModelNotFound: (index: number) => string;
-    upscaleNoFavorite: string;
     upscaleFavoriteNotFound: (name: string) => string;
     upscaleFavoriteLabel: string;
     upscaleError: (err: string) => string;

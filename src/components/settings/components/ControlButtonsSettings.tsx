@@ -2,6 +2,7 @@ import { useTranslation } from "../../../i18n/LanguageContext";
 import { ControlButtonsPreviewCard } from "./ControlButtonsPreviewCard";
 import { SecondsInput } from "./SecondsInput";
 import { isMovedBarButton, withoutMovedButtons } from "../../../utils/barToMenu";
+import { upscalingSwitchText } from "../../../utils/upscalingSwitchText";
 import "../../../styles/modals/settings/settings-control-buttons.css";
 
 interface Props {
@@ -25,6 +26,7 @@ export function ControlButtonsSettings({ visibleButtons, onVisibilityChange, see
       { id: "shuffle", label: text.visShuffle, defaultVisible: true },
       { id: "speed", label: text.visSpeed, defaultVisible: false },
       { id: "visualizer", label: text.visVisualizer, defaultVisible: true },
+      { id: "upscale", label: upscalingSwitchText().name, defaultVisible: true },
     ] },
     { title: dict.settings.hotkeys.categories.interface, items: [
       { id: "alwaysOnTop", label: text.visAlwaysOnTop, defaultVisible: true },

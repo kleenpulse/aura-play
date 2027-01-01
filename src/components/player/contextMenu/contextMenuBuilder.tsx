@@ -39,6 +39,7 @@ import type { TranslationDict } from "../../../i18n/types";
 import type { LayoutEntry } from "../../../utils/contextMenuLayout";
 import type { RecentFile } from "../../../utils/recentFilesUtils";
 import type { SettingsPreset } from "../../../utils/presetsUtils";
+import { upscalingSwitchText } from "../../../utils/upscalingSwitchText";
 import type { ModelFileItem } from "../../upscale/types";
 import type { AmbientMode } from "../../../utils/ambientSettingsUtils";
 import type { TimeDisplayPosition } from "../../../utils/timePositionUtils";
@@ -106,6 +107,7 @@ export const CONTROL_BUTTON_ITEMS = [
   { id: "fullscreen", defaultChecked: true },
   { id: "skipOpening", defaultChecked: false },
   { id: "speed", defaultChecked: false },
+  { id: "upscale", defaultChecked: true },
 ] as const;
 
 /** Статические узлы иконок для предотвращения лишних пересозданий VNode при рендере. */
@@ -877,6 +879,7 @@ export function buildContextMenuItems(params: ContextMenuBuilderParams): MenuIte
             fullscreen: dict.settings.cmenuUI.fullscreen,
             skipOpening: dict.settings.cmenuUI.skipOpening,
             speed: dict.settings.appearance.visSpeed,
+            upscale: upscalingSwitchText().name,
           };
           const localizedLabel = btnLabelMap[btn.id] || btn.id;
           const isChecked =
